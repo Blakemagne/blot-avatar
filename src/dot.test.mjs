@@ -1211,3 +1211,16 @@ test('both body hair lengths retain catalog fittings and use the selected materi
     }
   }
 });
+
+test('percy and his custom outfits share two finishes while the dot named percy keeps its own', async () => {
+  const { paintedMaterial } = await import('./live.ts');
+  const outfits = [{shape:'percy'}, avatarParts('percy',{glasses:'Monocle'})];
+  for (const outfit of outfits) {
+    for (const [request, expected] of [[undefined,'glossy'],['flat','glossy'],['glossy','glossy'],
+      ['short-hair','short-hair'],['long-hair','short-hair'],['fluffy','short-hair']]) {
+      assert.equal(paintedMaterial({...outfit, size:96, material:request}), expected);
+    }
+  }
+  const other = dotAvatar(DOT_CATALOG.find(row=>row.id==='percy').appearance);
+  assert.equal(paintedMaterial({...other, size:96, material:'long-hair'}), 'long-hair');
+});

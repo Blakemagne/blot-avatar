@@ -91,15 +91,15 @@ export function useLiveAvatar(p: LiveProps & { paint?: Paint; fxPaint?: FxPaint 
   };
   /** The effects' colours: a powered avatar's twinkles and halo take its skin's rainbow and halo. */
   const withSkin = (c: FxPaint): FxPaint => (skinId.current ? { ...c, ...skinPaint(skinId.current) } : c);
+  const finish = paintedMaterial(p);
   useEffect(() => {
     const path = body.current;
-    if (p.material !== 'glossy' || !path?.ownerSVGElement) return;
+    if (finish !== 'glossy' || !path?.ownerSVGElement) return;
     const before = path.style.fill;
     const gloss = glossyFill(path, p.fxPaint?.fill ?? path.getAttribute('fill') ?? 'currentColor');
     path.style.fill = gloss.fill;
     return () => { gloss.remove(); path.style.fill = before; };
-  }, [p.material, p.fxPaint?.fill]);
-  const finish = paintedMaterial(p);
+  }, [finish, p.fxPaint?.fill]);
   // The coat first, so that the first picture is drawn with it.
   useEffect(() => {
     const el = coat.current;

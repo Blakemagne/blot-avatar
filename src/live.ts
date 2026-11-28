@@ -171,9 +171,16 @@ export function lookWithin(size: number, dx: number, dy: number, reach: Reach, f
   return { x: (nx / d) * e || 0, y: (ny / d) * e || 0 };
 }
 
+/** Resolve saved and requested finishes to a material the wearer supports. */
+export function materialFor(body: Body, material: Material = 'flat'): Material {
+  if ((body.wardrobeHost ?? body) !== bodyOf('percy')) return material;
+  return material === 'flat' || material === 'glossy' ? 'glossy' : 'short-hair';
+}
+
 /** Dressed bodies can also paint their fitted solids without lighting in the flat finish. */
 export function paintedMaterial(props: LiveProps): Material | undefined {
-  if (props.material && props.material !== 'flat') return props.material;
+  const finish = materialFor(props.body ?? bodyOf(props.shape), props.material);
+  if (finish !== 'flat') return finish;
   return props.body?.dotStyle ? 'flat' : undefined;
 }
 

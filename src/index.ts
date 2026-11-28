@@ -14,7 +14,7 @@ export { glowFilter, paintEffects, roleColour, type FxPaint } from './paint';
 export { smooth, track } from './engine/ease';
 export { onFrame, onMotion, onSeen, pointer, reducedMotion, ticking, watchPointer } from './ticker';
 export { OVERDRAW, PORTRAIT_FROM, bodyOf, stillState, svgBox, type Shape } from './still';
-export { CALM_ULTRA, LARGE, SMALL, SMALL_LOOK, createLive, lookFor, lookWithin, type Feel, type Live, type LiveProps, type Material, type Reach } from './live';
+export { CALM_ULTRA, LARGE, SMALL, SMALL_LOOK, createLive, materialFor, lookFor, lookWithin, type Feel, type Live, type LiveProps, type Material, type Reach } from './live';
 export { mount, type MountOptions, type Mounted } from './mount';
 export { coatable } from './coat/renderer';
 export { DOT_PICKER_SHAPES, DOT_SHAPES } from './dot-shapes';

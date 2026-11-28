@@ -10,7 +10,7 @@
 import {
   avatarParts, dotAvatar, dotStageLayout, DOT_SHAPES, DOT_COLOURS, DOT_EXTRA_COLOURS, DOT_CLIPS, DOT_MOTIONS, DOT_CHARACTERS, DOT_CATALOG, DOT_EYES, DOT_GLASSES, DOT_EXTRAS, type AvatarParts, type DotAppearance,
   ACTIVITIES, BODIES, BOT_COLOURS, CUES, FACE_NAMES, FORMS, GALLERY, PERSONALITY, POKES, bodyOf, coatMesh, coatable, colours, galleryColour,
-  mount, onMotion, reducedMotion, svgBox,
+  materialFor, mount, onMotion, reducedMotion, svgBox,
   type AvatarDefinition, type Material, type MountOptions, type Mounted, type Personality, type Shape,
 } from '@blot/avatar';
 import { cue, eyes, head, toward, wave } from '@blot/avatar/moves';
@@ -328,6 +328,7 @@ let chosenTexture = !!shared.material || !!readMaterial(stored.get(MATERIAL_KEY)
   if (shared.material) pg.material = shared.material;
   else if (portrait) pg.material = portrait.texture === 'Fur' ? 'short-hair' : 'glossy';
   else if (preset === PERCY_PRESET || !chosenTexture) pg.material = entry(pg.key).finish ?? 'glossy';
+  pg.material = materialFor(bodyOf(entry(pg.key).shape), pg.material);
   if (location.search) history.replaceState(history.state, '', location.pathname + location.hash);
 }
 
@@ -727,9 +728,11 @@ function syncTexture(): void {
   const matte = catalog && pg.material === 'glossy' && !catalogGloss;
   $('[data-matte]').hidden = !catalog;
   $('[data-matte]').setAttribute('aria-pressed', String(matte));
-  const body = pg.material === 'fluffy' ? outfit().body : undefined;
+  const body = outfit().body!;
   const finish = pg.material === 'fluffy' ? (body?.dotStyle && !body.wardrobeHost ? 'short-hair' : 'long-hair') : pg.material;
   for (const button of materialButtons) {
+    const candidate = readMaterial(button.dataset.materialIs)!;
+    button.hidden = materialFor(body, candidate) !== candidate;
     button.setAttribute('aria-pressed', String(!matte && button.dataset.materialIs === finish));
   }
 }
@@ -754,7 +757,7 @@ $('[data-matte]').addEventListener('click', () => {
 for (const b of materialButtons) {
   b.addEventListener('click', () => {
     const m = readMaterial(b.dataset.materialIs);
-    if (!m) return;
+    if (!m || b.hidden) return;
     chosenTexture = true;
     stored.set(MATERIAL_KEY, m);
     if (m === pg.material && !recipes[preset]?.catalogId) return;
@@ -776,6 +779,7 @@ function select(key: string, freshWearer = false): void {
     paintThumb(previous, outgoing.own, outgoing.finish ?? 'glossy');
   }
   pg.key = key;
+  pg.material = materialFor(bodyOf(entry(key).shape), pg.material);
   if (presetShape(preset) !== entry(key).shape) preset = '';
   syncWardrobe();
   pg.color = recipes[preset]?.colour ?? entry(key).own;

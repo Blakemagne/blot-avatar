@@ -169,7 +169,7 @@ export function mount(host: HTMLElement, o: MountOptions): Mounted {
   const paint = () => {
     const c = colour();
     gloss?.remove();
-    gloss = opts.material === 'glossy' && paths[0].ownerSVGElement ? glossyFill(paths[0], c.fill) : null;
+    gloss = paintedMaterial(opts) === 'glossy' && paths[0].ownerSVGElement ? glossyFill(paths[0], c.fill) : null;
     paths[0].style.fill = gloss?.fill ?? c.fill;
     paths[1].style.fill = paths[2].style.fill = eyeInk(c.eyeFill, inked);
     paintEffects(back, front, last, fxPaint(c));
@@ -187,7 +187,7 @@ export function mount(host: HTMLElement, o: MountOptions): Mounted {
   layered(live.first);
   svg.appendChild(front);
   host.appendChild(svg);
-  if (opts.material === 'glossy') paint();
+  if (paintedMaterial(opts) === 'glossy') paint();
   material(paintedMaterial(opts));
 
   // 3. Alive, in React's effect order.
