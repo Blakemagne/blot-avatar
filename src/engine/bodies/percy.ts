@@ -22,10 +22,12 @@ export const percy: Body = {
   wardrobe:{glasses:[],extras:['None','Headphones','Bow tie','Beanie','Hat','Fedora','Beret','Crown'],
     seats:{
       Fedora:{x:50,y:85,z:52,width:118,roll:-9},
-      Beanie:{x:50,y:88,z:56,width:86,roll:0},
-      Hat:{x:50,y:94,z:57,width:80,roll:0},
-      Beret:{x:45,y:92,z:60,width:94,roll:12},
-      Crown:{x:50,y:95,z:46,width:68,roll:0},
+      // His crown narrows and his forehead slopes back, so caps sit lower, wider and further back than a dot's
+      // shell bounds suggest, to look as worn as they do on a dot (judged by scripts/hat-sheet.mjs).
+      Beanie:{x:50,y:84,z:48,width:92,roll:0},
+      Hat:{x:50,y:83,z:44,width:94,roll:0},
+      Beret:{x:45,y:88,z:56,width:98,roll:12},
+      Crown:{x:50,y:92,z:44,width:74,roll:0},
     }},
   surfaceDetails:{
     patchClip:hairClip, patches:percyHair, wires:()=>wires ??= [...referenceFrames,...referenceStubble],
