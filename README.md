@@ -10,10 +10,13 @@ It is pure TypeScript with no dependency. The engine has no DOM and runs the sam
 npm install github:Blakemagne/blot-avatar
 ```
 
+Its entry points are `@blot/avatar` (everything), `@blot/avatar/engine` (no DOM: draw and animate in node or a worker), `@blot/avatar/react`, `@blot/avatar/mount`, `@blot/avatar/moves`, `@blot/avatar/percy` and `@blot/avatar/bodies`. [docs/CONSUMING.md](docs/CONSUMING.md) says what each holds, what a consumer's compiler needs, and how to use it on a page, in React and in node.
+
 ```
 src/engine/       the engine: bodies, eyes, faces and their manners, the rig, the clips, the effects (no DOM)
 src/engine/moves.ts  writing a move in plain words (@blot/avatar/moves); the moves themselves are in clips.ts
 src/engine/bodies one file per body, and the list of them
+src/core.ts       @blot/avatar/engine: the engine entry with no DOM; src/percy.ts is @blot/avatar/percy
 src/ticker.ts     the one frame loop every live avatar shares
 src/live.ts       createLive: one live avatar, no framework
 src/react.ts      useLiveAvatar: the same, as a React hook

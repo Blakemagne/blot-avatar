@@ -11,11 +11,16 @@
   "homepage": "https://blakemagne.github.io/blot-avatar/",
   "keywords": ["avatar", "svg", "animation", "mascot", "3d"],
   "engines": { "node": ">=22" },
-  "files": ["src", "!src/**/*.test.mjs", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"],
+  "files": ["src", "!src/**/*.test.mjs", "!src/engine/bodies/flat.mjs", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"],
   "exports": {
     ".": "./src/index.ts",
+    "./engine": "./src/core.ts",
     "./moves": "./src/moves.ts",
-    "./react": "./src/react.ts"
+    "./react": "./src/react.ts",
+    "./mount": "./src/mount.ts",
+    "./percy": "./src/percy.ts",
+    "./bodies": "./src/engine/bodies/index.ts",
+    "./package.json": "./package.json"
   },
   "types": "./src/index.ts",
   "scripts": {
