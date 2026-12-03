@@ -37,7 +37,7 @@ try {
   for (const s of sheets) {
     const files = [];
     for (const extra of extras) for (const [turn, yaw, pitch] of turns) {
-      await page.evaluate(spec => sheetPage.hold(spec), { ...s, extra, yaw, pitch, size });
+      await page.evaluate(spec => sheetPage.hold(spec), { ...s, extra, yaw, pitch, size, turn });
       const file = join(cells, `${s.name}-${extra}-${turn}.png`.replace(/ /g, '_'));
       await page.screenshot({ path: file });
       files.push({ file, label: `${extra.toLowerCase()} · ${turn}` });
