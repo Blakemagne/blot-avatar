@@ -2,7 +2,7 @@ import type { DotFaceMotion } from './dot-features';
 // One frame: (body, colour, rig state, drawn size) in, everything a renderer needs out.
 
 import { hiddenFrom, prepare, type Body, type Decal } from './body';
-import { wirePolys } from './wire';
+import { lensReflection, wirePolys } from './wire';
 import { antennaPieces, decalOutline } from './decals';
 import { coversEyes, dotFace, dotExtra } from './dot-parts';
 import { smooth } from './ease';
@@ -141,8 +141,8 @@ export interface DrawnCoat {
 
 /** One more path of a drawing: an antenna, a decal. */
 export interface Layer {
-  /** A spectacle frame that occludes the host's original eye paths. */
-  overEyes?: boolean;
+  /** True for an opaque frame, or the fraction of eye ink occluded by reflective glass. */
+  overEyes?: boolean | number;
   solid?: boolean;
   /** The antenna's or the decal's name, the same from frame to frame. */
   id: string;
@@ -434,9 +434,12 @@ function compose(given: Body, state: RigState, size: number, coat = false): { co
     if (k > .02) paintSurface(wearer, R, k, !morph && !fig && k===1, layers);
   }
   let dotMask: Float64Array[] | undefined;
+  let decalCover: Float64Array[] | undefined;
   if (wearer.dotStyle && !fig && !morph) {
     const face = dotFace(wearer, wearer.dotStyle, state, R, size);
-    layers.push(...face, ...dotExtra(wearer, wearer.dotStyle, R, d.rim));
+    const extra = dotExtra(wearer, wearer.dotStyle, R, d.rim);
+    layers.push(...face,...extra);
+    if (wearer.decals && wearer.dotStyle.extra === 'Beret') decalCover = extra.flatMap(part=>part.polys);
     const style = wearer.dotStyle;
     if (!style.originalEyes || coversEyes(style)) eyes = [[], []];
     if (coat) dotMask = [...eyes[0], ...eyes[1], ...(style.originalEyes ? [] : face.flatMap(p => p.polys.map(poly => poly.slice())))];
@@ -449,7 +452,7 @@ function compose(given: Body, state: RigState, size: number, coat = false): { co
       layers.push({id:detail.paint,part:detail.paint,fill:wearer.paint?.[detail.paint] ?? UNPAINTED,front:false,polys});
     }
   }
-  if (wearer.decals) marks(wearer, state, size, fence, layers, grow * (wearer === body ? kIn : kOut));
+  if (wearer.decals) marks(wearer, state, size, fence, layers, grow * (wearer === body ? kIn : kOut),decalCover);
 
   // Squash and stretch (standing on the base, as wide as it is short), the pop, the hop, a move to the side, the mirror flip.
   // (A move to the side is mirrored with everything else: a lean that slides right slides left when mirrored.)
@@ -567,7 +570,7 @@ export function effectShapes(body: Body, state: RigState, size: number): FxPart[
 }
 
 /** A layer before it is a path: screen polygons, and what it is. */
-interface Piece { overEyes?: boolean; solid?: boolean; id: string; part: string; fill: string; front: boolean; polys: Float64Array[] }
+interface Piece { overEyes?: boolean | number; solid?: boolean; id: string; part: string; fill: string; front: boolean; polys: Float64Array[] }
 
 /** Project visible runs of ribbon quads. Shared edges stay inside a single filled path. */
 function paintSurface(body: Body, rot: Mat3, scale: number, solid: boolean, out: Piece[]) {
@@ -576,6 +579,14 @@ function paintSurface(body: Body, rot: Mat3, scale: number, solid: boolean, out:
     for (const wire of body.surfaceDetails.wires()) {
       if (wire.eyewear !== false && body.dotStyle && body.dotStyle.glasses !== 'None') continue;
       const part = wire.paint ?? 'ink';
+      if (wire.reflectiveLens && wire.closed) {
+        for (const [name,vertices,opacity,rgb] of lensReflection(wire,head,rot,scale)) {
+          if (vertices.length < 3) continue;
+          const id = wire.id + ' ' + name;
+          out.push({ id, part:id, front:true, overEyes:opacity, fill:`rgba(${rgb},${opacity})`,
+            polys:[Float64Array.from(vertices.flatMap(p=>[p.x,p.y]))] });
+        }
+      }
       const polys=wirePolys(wire,head,rot,scale);
       if (!polys.length) continue;
       const previous=out[out.length-1];
@@ -583,6 +594,7 @@ function paintSurface(body: Body, rot: Mat3, scale: number, solid: boolean, out:
       else out.push({id:wire.id,part,fill:body.paint?.[part] ?? UNPAINTED,front:true,solid,polys});
     }
   }
+  const clip = body.surfaceDetails?.patchClip?.(body);
   const colours = new Map<string, Piece>();
   const camera=cameraInBody(rot);
   for (const {paint, points, seatNormal, occludeEdge} of body.surfaceDetails!.patches()) {
@@ -608,17 +620,32 @@ function paintSurface(body: Body, rot: Mat3, scale: number, solid: boolean, out:
       }
       if (visible && start<0) start = i;
       if (visible || start<0) continue;
-      const poly = new Float64Array(4*(i-start+1));
-      let j=0;
-      for (let k=start; k<=i; k++) { poly[j++] = screen[4*k]; poly[j++] = screen[4*k+1]; }
-      for (let k=i; k>=start; k--) { poly[j++] = screen[4*k+2]; poly[j++] = screen[4*k+3]; }
+      const order:number[] = [];
+      for (let k=start; k<=i; k++) order.push(2*k);
+      for (let k=i; k>=start; k--) order.push(2*k+1);
+      const poly:number[] = [];
+      const distance = (v:number) => clip![0]*points[3*v]+clip![1]*points[3*v+1]+clip![2]*points[3*v+2]+clip![3];
+      let prev = order[order.length-1], before = clip ? distance(prev) : 0;
+      for (const v of order) {
+        const after = clip ? distance(v) : 0;
+        if ((before > 0) !== (after > 0)) {
+          const t = before/(before-after);
+          const coord = (axis:number) => points[3*prev+axis]*(1-t)+points[3*v+axis]*t;
+          const edge:number[] = [];
+          project(rot,coord(0),coord(1),coord(2),edge,0);
+          poly.push(scale*edge[0],scale*edge[1]);
+        }
+        if (after <= 0) poly.push(screen[2*v],screen[2*v+1]);
+        prev=v; before=after;
+      }
+      if (poly.length<6) { start=-1; continue; }
       let layer = colours.get(paint);
       if (!layer) {
         layer = {id:paint,part:paint,fill:body.paint?.[paint] ?? UNPAINTED,front:!seatNormal || rot[6]*seatNormal[0]+rot[7]*seatNormal[1]+rot[8]*seatNormal[2]>.16,solid,polys:[]};
         colours.set(paint,layer);
         out.push(layer);
       }
-      layer.polys.push(poly);
+      layer.polys.push(Float64Array.from(poly));
       start = -1;
     }
   }
@@ -672,7 +699,7 @@ function behindEye(of: Body, dc: Decal, state: RigState, size: number): { cu: nu
 }
 
 /** The decals of `of` that can be seen, each a layer over the body, into `out`. */
-function marks(of: Body, state: RigState, size: number, fence: ArrayLike<number>[], out: Piece[], grow: number): void {
+function marks(of: Body, state: RigState, size: number, fence: ArrayLike<number>[], out: Piece[], grow: number, cover?: Float64Array[]): void {
   const d = detail(size), thin = (THIN_PX * 2) / size;
   for (const dc of of.decals!) {
     let cu = dc.at[0], cv = dc.at[1], sx = 1 - (state.dot ?? 0), sy = sx, w = dc.w * sx;
@@ -687,7 +714,7 @@ function marks(of: Body, state: RigState, size: number, fence: ArrayLike<number>
     // Fixed surface ink foreshortens continuously into the silhouette. The
     // eye slit cutoff would erase whole brows and individual beard flecks.
     const trim = dc.contours
-      ? { outline: fence, rim: 0, thin: 0, straightEdge: true }
+      ? { outline: fence, rim: 0, thin: 0, straightEdge: true, cover }
       : { outline: fence, rim, thin };
     const polys = dc.contours
       ? dc.contours.flatMap(loop => eyePolys(of,R,cu,cv,sx===1 ? loop : loop.map(v=>v*sx),trim,true))
@@ -726,7 +753,7 @@ export function drawAvatar(body: Body, colour: string, state: RigState, size: nu
   if (layers.length) {
     // The ones behind first, then the ones in front: the order to paint them in.
     out.layers = [...layers.filter((l) => !l.front), ...layers.filter((l) => l.front)]
-      .map((l) => ({ id: l.id, part: l.part, d: toPath(l.polys, UNIT, MID), fill: l.fill, front: l.front, ...(l.solid ? { solid: true } : {}), ...(l.overEyes ? { overEyes: true } : {}) }));
+      .map((l) => ({ id: l.id, part: l.part, d: toPath(l.polys, UNIT, MID), fill: l.fill, front: l.front, ...(l.solid ? { solid: true } : {}), ...(l.overEyes ? { overEyes: l.overEyes } : {}) }));
   }
   const parts = shadow || state.fx?.length ? effectsOf(state, frame, size, shadow, opacity) : null;
   if (parts && parts.length) out.effects = parts.filter((p) => p.opacity > 0.004 && p.polys.length).map((p) => ({ layer: p.layer, role: p.role, opacity: Math.round(p.opacity * 1000) / 1000, d: toPath(p.polys, UNIT, MID) }));

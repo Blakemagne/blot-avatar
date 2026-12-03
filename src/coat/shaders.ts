@@ -64,7 +64,8 @@ uniform mat3 ornamentAxes;
 uniform bool eyePatch;
 uniform highp sampler2D faceSurface;
 uniform vec4 eyeRelief, faceBounds;
-out float faceCoverage;
+uniform vec4 clipPlane;
+out float clipDistance, faceCoverage;
 vec4 surfaceSample(ivec2 at, ivec2 last, float weight) {
   vec4 s = texelFetch(faceSurface,clamp(at,ivec2(0),last),0);
   return s.w > 0. ? s * weight : vec4(0.);
@@ -194,13 +195,12 @@ void main() {
   lean = sweep - n * dot(n, sweep);
 
   if (ornament && finish == HAIR) {
-    if (pass == STRAND) {
-      vec3 groom = FLIP * combTangent;
-      lean = groom - n * dot(n,groom);
-    } else {
-      groomPoint.xy = seed;
-    }
-    pile *= .52;
+    vec3 groom = FLIP * combTangent;
+    lean = groom - n * dot(n,groom);
+    if (pass != STRAND) groomPoint.xy = seed;
+    // Keep the close undercoat. Give the guide-combed strands the full
+    // long-fur reach along the scalp without lifting the hairline.
+    if (pass != STRAND) pile *= .52;
   }
   tip = 0.;
   variation = .5;
@@ -231,9 +231,14 @@ void main() {
     vec3 comb = lean + .24 * (tangent * cos(turn) + bitangent * sin(turn));
     vec3 bend = cross(n, comb);
     float len = mix(1.6, 3.8, seed.y) * pile;
+    bool tiedHair = ornament && finish == HAIR;
     vec3 direction = n * (.30 + .18 * tip) + comb * (.93 - .12 * tip) + bend * (seed.x - .5) * .45 * tip;
+    if (tiedHair) {
+      direction = lean * (1.32 - .14 * tip) + n * (.10 + .08 * tip)
+                + bend * (seed.x - .5) * .15 * tip;
+    }
     pilePosition += comb * (.7 * len * tip);
-    p += n * .52 * pile;
+    p += n * (tiedHair ? .27 : .52) * pile;
     float width = (.073 + .11 * seed.y) * strandWidth * sqrt(pile);
     p += .065 * n + len * tip * direction;
     vec3 screenDir = view * (direction + .06 * comb);
@@ -243,6 +248,7 @@ void main() {
     variation = seed.x;
   }
 
+  clipDistance = dot(clipPlane,vec4(FLIP * p / UNIT,1.));
   N = view * (shadingNormal / poseScale);
   // Back to body units and into our camera: X = MID + VIEW_UNIT s x', Y = MID - VIEW_UNIT s y' with s = D / w, as
   // math.ts draws the outline, and the square of the picture as clip space. w carries the perspective, so
@@ -324,7 +330,7 @@ uniform float shell;
 uniform vec4 eyeMap;
 uniform float eyeRange;
 in vec3 N, pilePosition, groomPoint, opticalPlace, scenePlace, lean;
-in float groomSide, faceCoverage;
+in float groomSide, clipDistance, faceCoverage;
 in float tip, variation, across, solid;
 out vec4 result;
 ${passes}
@@ -439,7 +445,7 @@ vec3 tintedRadiance(vec2 uv, int layer, int kind) {
 }
 
 void main() {
-  if (faceCoverage < .10) discard;
+  if (faceCoverage < .10 || clipDistance > 0.) discard;
   if (ornament && finish == 11) {
     result = vec4(color*(unlit ? 1. : .87+.13*max(normalize(N).z,0.)),1.);
     return;
@@ -452,14 +458,14 @@ void main() {
     float phase = q*99.+2.4*sin(q*13.);
     float fibres = cos(phase)*(1.-smoothstep(.5,3.,fwidth(phase)));
     vec3 n = normalize(N), lamp = normalize(vec3(-.42,-.55,.68));
-    float diffuse = unlit ? .96 : .73+.44*max(0.,dot(n,lamp));
+    float diffuse = unlit ? .96 : .80+.28*max(0.,dot(n,lamp));
     float sheen = unlit ? 0. : pow(max(0.,dot(n,normalize(lamp+vec3(0.,0.,1.)))),5.);
     float height = brushedHeight();
     if (pass == SHELL && height < .21+.59*shell) discard;
     if (pass == STRAND) {
-      result = vec4(color*(diffuse+.20*variation)+(.025+.12*sheen)*tip,1.);
+      result = vec4(color*(diffuse+.10*variation)+(.008+.048*sheen)*tip,1.);
     } else {
-      result = vec4(color*(diffuse+.05*lock+.03*fibres+.12*(height-.5)) + sheen*(.038+.068*lock),1.);
+      result = vec4(color*(diffuse+.05*lock+.03*fibres+.12*(height-.5)) + sheen*(.015+.034*lock),1.);
     }
     return;
   }

@@ -952,6 +952,103 @@ test('both headphone cushions touch the surface across built-in and gallery bodi
   }
 });
 
+test('percy retains his eyes and frames when an incompatible look is restored', () => {
+  const wearer = bodyOf('percy');
+  for (const extra of ['Bulb','Tuft']) {
+    assert.ok(!dotExtras('percy').includes(extra));
+    const body = avatarParts('percy',{extra,eyes:'Sleepy lids',glasses:'Round sunglasses'}).body;
+    assert.equal(body.dotStyle.extra,'None');
+    assert.equal(body.dotStyle.glasses,'None');
+    assert.ok(body.dotStyle.originalEyes);
+    assert.equal(body.eyes,wearer.eyes);
+    assert.ok(drawAvatar(body,'#DBD8EB',front,128).layers.some(layer => layer.id.endsWith('rim')));
+  }
+});
+
+test('the fedora shares its fit across finishes and only the felt takes the dye', async () => {
+  const { wardrobeSolids } = await import('./coat/wardrobe-solids.ts');
+  const { body } = avatarParts('percy',{extra:'Fedora'});
+  assert.equal(body.dotStyle.extraColour,'#EC233E');
+  const recoloured = avatarParts(body,{extraColour:'#00B1FF'}).body;
+  const gear = wardrobeSolids(recoloured,coatMesh(recoloured),undefined,[0,177,255]).filter(s=>!s.finish);
+  assert.deepEqual(gear.map(s=>s.tint),[[0,177,255],[0,177,255],[23,21,27]]);
+  assert.deepEqual(gear[0].axes,gear[2].axes);
+  const layers = drawAvatar(recoloured,'#DBD8EB',front,128).layers.filter(s=>s.id.startsWith('fedora '));
+  assert.deepEqual(Object.fromEntries(layers.map(s=>[s.id,s.fill])),{
+    'fedora brim':'#00B1FF','fedora crown':'#00B1FF','fedora ribbon':'#17151b',
+  });
+  assert.ok(layers.every(l=>l.d && !l.d.includes('NaN')));
+});
+
+test('percy hides hair above the original fedora brim only while he wears it', async () => {
+  const { fedoraParts } = await import('./engine/fedora.ts');
+  const dressed = avatarParts('percy',{extra:'Fedora'}).body;
+  const removed = avatarParts(dressed,{extra:'None'}).body;
+  const hat = fedoraParts(dressed);
+  assert.equal(hat.meshes,fedoraParts(avatarParts('blob',{extra:'Fedora'}).body).meshes);
+  const plane = dressed.surfaceDetails.patchClip(dressed);
+  assert.ok(Math.abs(plane[0]*hat.axes[9]+plane[1]*hat.axes[10]+plane[3])<1e-6);
+  for (const part of dressed.surfaceDetails.solids(dressed).filter(p=>p.finish==='hair'))
+    assert.deepEqual(part.clipPlane,plane);
+  assert.equal(removed.surfaceDetails.patchClip(removed),undefined);
+  assert.ok(removed.surfaceDetails.solids(removed).every(p=>!p.clipPlane));
+});
+
+test('percy uses the original drawing in a bare mount and under the beret', async () => {
+  const {referenceHead,referenceFace,referenceFrames} = await import('./engine/bodies/percy-original.ts');
+  const bare = bodyOf('percy'), dressed = avatarParts('percy',{extra:'Beret'}).body;
+  for (const body of [bare,dressed]) {
+    assert.equal(body.pieces,referenceHead.pieces);
+    assert.equal(body.decals,referenceFace);
+    assert.deepEqual(body.surfaceDetails.wires().filter(w=>w.closed),referenceFrames.filter(w=>w.closed));
+    const parts = body.surfaceDetails.solids(body);
+    assert.equal(parts.filter(p=>p.underHeadwear==='temple').length,2);
+    assert.ok(parts.every(p=>!p.clipPlane));
+  }
+  const brows = pitch => drawAvatar(dressed,'#DBD8EB',{...front,pose:{yaw:0,pitch,roll:0}},220)
+    .layers.filter(layer=>layer.id.endsWith(' brow'));
+  assert.equal(brows(0).length,2);
+  assert.equal(brows(-1.25).length,0,'the beret covers the brows when seen from above');
+});
+
+test('percy’s headwear covers the temple locks while leaving the ponytail and crown opening visible', async () => {
+  const { wardrobeSolids, headwearBounds } = await import('./coat/wardrobe-solids.ts');
+  const bare = bodyOf('percy'), bareHair = bare.surfaceDetails.solids(bare).filter(p=>p.finish==='hair');
+  for (const extra of ['Hat','Beanie','Crown','Beret']) {
+    const {body} = avatarParts('percy',{extra});
+    const gear = wardrobeSolids(body,coatMesh(body)).filter(p=>!p.finish);
+    assert.ok(gear.length && gear.every(p=>p.coversHair),extra);
+    const round = avatarParts('dot-circle',{extra}).body;
+    assert.deepEqual(gear.map(p=>p.mesh),wardrobeSolids(round,coatMesh(round)).filter(p=>!p.finish).map(p=>p.mesh));
+    const bounds = headwearBounds(body);
+    assert.ok(bounds[1] < coatMesh(body).box[4] && bounds[4] > coatMesh(body).box[4],extra+' meets the scalp');
+    if (extra !== 'Beret') {
+      const source = headwearBounds(round);
+      const scale = (bounds[3]-bounds[0])/(source[3]-source[0]);
+      for (const axis of [1,2]) assert.ok(Math.abs(bounds[axis+3]-bounds[axis]-scale*(source[axis+3]-source[axis]))<1e-5,extra+' keeps the dot proportions');
+    }
+    const hair = body.surfaceDetails.solids(body).filter(p=>p.finish==='hair');
+    assert.ok(hair.every((p,i)=>p.mesh===bareHair[i].mesh),'keep the original strands');
+    assert.ok(hair.some(p=>p.underHeadwear) && hair.some(p=>!p.underHeadwear));
+    assert.equal(body.surfaceDetails.patchClip(body),undefined);
+  }
+});
+
+test('percy wears the headphone cushions over his ears beneath the crown band', async () => {
+  const { wardrobeSolids } = await import('./coat/wardrobe-solids.ts');
+  const { body } = avatarParts('percy',{extra:'Headphones'});
+  const [band,...cups] = wardrobeSolids(body,coatMesh(body)).filter(part=>!part.finish);
+  for (const {mesh,axes} of cups) {
+    const [x0,y0,z0,x1,y1,z1]=mesh.box;
+    const x=axes[9]+axes[0]*(x0+x1)/2;
+    const y=axes[10]+axes[4]*(y0+y1)/2;
+    const z=axes[11]+axes[8]*(z0+z1)/2;
+    assert.ok(Math.abs(Math.abs(x)-.76)<.03 && Math.abs(y-.025)<.02 && Math.abs(z-.04)<.02);
+    assert.ok((y1-y0)*axes[4]<.43);
+    assert.ok(band.axes[10]+band.axes[4]*band.mesh.box[1]<axes[10]+axes[4]*y1);
+  }
+});
+
 test('sleepy brows keep their open shape during sleep, blinks and one-sided winks', async () => {
   const { DOT_CATALOG } = await import('./index.ts');
   const { dotFace } = await import('./engine/dot-parts.ts');
@@ -1092,7 +1189,7 @@ test('percy keeps his ponytail and brows when he blinks or changes frames', () =
   assert.notDeepEqual(open.eyes,shut.eyes);
   const dressed = render(avatarParts('percy',{glasses:'Monocle'}).body,1);
   assert.ok(dressed.layers.some(layer=>layer.id==='hair'));
-  assert.ok(!dressed.layers.some(layer=>layer.id==='left rim'));
+  assert.ok(dressed.layers.some(layer=>layer.id==='left rim'));
 });
 
 test('percy keeps his visible stubble and brows through turns at every drawing size', () => {
@@ -1101,7 +1198,7 @@ test('percy keeps his visible stubble and brows through turns at every drawing s
     .map(layer => layer.id);
   const strands = body.surfaceDetails.wires().filter(w=>w.paint==='stubble');
   const authored = [...new Set(strands.map(w=>w.id)), ...marks(body.decals)];
-  assert.equal(new Set(strands.map(w=>w.id)).size,27);
+  assert.equal(new Set(strands.map(w=>w.id)).size,38);
   assert.ok(strands.every(w=>w.tipRadius < w.radius && w.points[2][2] !== w.points[0][2]));
   for (const size of [48,96,220,320]) {
     for (const yaw of [-.55,0,.55,Math.PI]) {
@@ -1115,7 +1212,7 @@ test('percy keeps his visible stubble and brows through turns at every drawing s
 });
 
 test('percy keeps both eyes inside the rims as his head turns, clear of the hairline', async () => {
-  const { inside, bounds } = await import('./engine/math.ts');
+  const { inside, bounds, project, rotation } = await import('./engine/math.ts');
   const { layerShapes, eyeShapes } = await import('./engine/draw.ts');
   const body = bodyOf('percy');
   const state = yaw => ({...front,pose:{yaw,pitch:0,roll:0}});
@@ -1126,7 +1223,12 @@ test('percy keeps both eyes inside the rims as his head turns, clear of the hair
     for (const [i,id] of ['left rim','right rim'].entries()) {
       const [x0,y0,x1,y1] = bounds(eyes[i]);
       const x=(x0+x1)/2, y=(y0+y1)/2;
-      assert.ok(layers.find(layer=>layer.id===id).polys.some(poly=>inside(poly,x,y)),id+' at '+yaw);
+      const rim = body.surfaceDetails.wires().find(w=>w.id===id);
+      const lens = new Float64Array(2*rim.points.length);
+      const rot = rotation(state(yaw).pose);
+      rim.points.forEach(([x,y,z],j)=>project(rot,x,y,z,lens,2*j));
+      // A turned cheek can hide part of the wire while the eye remains inside the lens.
+      assert.ok(layers.find(layer=>layer.id===id).polys.length && inside(lens,x,y),id+' at '+yaw);
       assert.ok(!hair.some(poly=>inside(poly,x,y)),'fringe at '+yaw);
     }
   }
@@ -1162,17 +1264,23 @@ test('percy grows real fur on both masses of hair and retains it when changing g
   const fur = parts.filter(p=>p.finish==='hair' && p.mesh.roots.length);
   assert.equal(fur.length,3);
   assert.ok(fur.filter(p=>p.mesh.roots.length/8>500).length>=2);
-  assert.ok(fur.some(p=>p.mesh.box[1]<-1.2));
+  // The tied section extends below the jaw in the reference portrait.
+  const jaw=Math.min(...body.pieces.flat().map(([,y,,r])=>y-r));
+  assert.ok(fur.some(p=>p.mesh.box[1]<jaw-.30));
+  for (const {mesh} of fur) {
+    assert.equal(mesh.surfaceComb.length,mesh.vertices.length/2);
+    assert.ok(mesh.surfaceComb.every(Number.isFinite));
+  }
   assert.ok(parts.some(p=>p.paintKey==='hair tie'));
   const glasses = meshes(avatarParts('percy',{glasses:'Monocle'}).body);
-  assert.ok(glasses.every(p=>p.paintKey!=='ink'));
+  assert.ok(glasses.some(p=>p.paintKey==='ink'));
   assert.deepEqual(glasses.filter(p=>p.mesh.roots.length),fur);
   const beard=parts.find(p=>p.paintKey==='stubble');
   assert.ok(beard.mesh.indices.length>1000 && beard.mesh.vertices.every(Number.isFinite));
   assert.ok(glasses.includes(beard));
   const wires=body.surfaceDetails.wires().filter(w=>w.eyewear!==false);
-  assert.deepEqual(wires.map(w=>w.id),['left rim','left temple','right rim','right temple','bridge']);
-  assert.equal(parts.filter(p=>p.paintKey==='ink').length,wires.length);
+  assert.deepEqual(wires.map(w=>w.id).sort(),['bridge','left rim','left temple','right rim','right temple']);
+  assert.ok(parts.some(p=>p.paintKey==='ink' && p.mesh.indices.length>1000));
 });
 
 test('percy gathers his rear fibres towards the elastic and seats it across the ponytail', () => {
@@ -1223,4 +1331,22 @@ test('percy and his custom outfits share two finishes while the dot named percy 
   }
   const other = dotAvatar(DOT_CATALOG.find(row=>row.id==='percy').appearance);
   assert.equal(paintedMaterial({...other, size:96, material:'long-hair'}), 'long-hair');
+});
+
+test('percy’s trial lenses hide the eyes face-on and retain their sheen at oblique angles', () => {
+  const source=bodyOf('percy'), details=source.surfaceDetails;
+  const wires=details.wires().map(w=>w.closed ? {...w,reflectiveLens:true} : w);
+  const body={...source,surfaceDetails:{...details,wires:()=>wires}};
+  const lenses=(yaw,wearer=body)=>drawAvatar(wearer,'#ddd',{...front,pose:{yaw,pitch:0,roll:0}},220)
+    .layers.filter(layer=>layer.id.endsWith('rim glass'));
+  const direct=lenses(0), oblique=lenses(-.55);
+  assert.equal(direct.length,2);
+  assert.equal(oblique.length,2);
+  assert.ok(direct.every(layer=>layer.overEyes===1));
+  assert.ok(oblique.every(layer=>layer.overEyes>=.45 && layer.overEyes<.56));
+  for (let degrees=-180; degrees<=180; degrees+=5) {
+    assert.ok(lenses(degrees*Math.PI/180).every(layer=>layer.overEyes>=.45));
+  }
+  assert.deepEqual(lenses(Math.PI),[]);
+  assert.deepEqual(lenses(0,source),[]);
 });

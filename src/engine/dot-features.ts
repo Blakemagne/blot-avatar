@@ -38,8 +38,11 @@ export interface DotSolid {
   axes: readonly number[];
   tint: Rgb;
   paintKey?: string;
+  clipPlane?: readonly [number,number,number,number];
   metal?: boolean;
   beret?: boolean;
+  coversHair?: boolean;
+  underHeadwear?: boolean | 'temple';
   contact?: 'bow' | 'frame' | 'monocle';
   eyewear?: boolean;
   material?: number;

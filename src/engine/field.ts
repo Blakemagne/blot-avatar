@@ -4,7 +4,7 @@
 // ever visit a small part of the face), then read back with bilinear interpolation. The back of the body is
 // the same field mirrored in z, which is why bodies are built symmetric front to back.
 
-import { prepare, surfaceTop, type Body, type Hit, type Prep } from './body';
+import { prepare, surfaceTop, type Solid, type Hit, type Prep } from './body';
 
 /** Grid nodes per body unit. */
 const PER_UNIT = 64;
@@ -17,10 +17,10 @@ interface Field {
   z: Float64Array; nx: Float32Array; ny: Float32Array; nz: Float32Array;
 }
 
-const fields = new WeakMap<Body, Field>();
+const fields = new WeakMap<Solid, Field>();
 const hit: Hit = { z: 0, nx: 0, ny: 0, nz: 0 };
 
-function fieldOf(body: Body): Field {
+function fieldOf(body: Solid): Field {
   let f = fields.get(body);
   if (f) return f;
   const prep = prepare(body);
@@ -47,7 +47,7 @@ function node(f: Field, i: number, j: number): number {
  * The front surface at face coordinates (u, v): height and unit normal into `out`. False when (u, v) is not
  * on the body (or within one grid cell of its edge as seen from the front).
  */
-export function surfaceAt(body: Body, u: number, v: number, out: Hit): boolean {
+export function surfaceAt(body: Solid, u: number, v: number, out: Hit): boolean {
   const f = fieldOf(body);
   const gx = (u - f.x0) * PER_UNIT, gy = (v - f.y0) * PER_UNIT;
   const i = Math.floor(gx), j = Math.floor(gy);

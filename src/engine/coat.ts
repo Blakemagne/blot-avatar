@@ -87,14 +87,14 @@ const meshes = new WeakMap<Solid, CoatMesh>();
  * pieces). Worked out once per body and kept. The same body always gives the same arrays, value for value.
  */
 export function coatMesh(body: Body): CoatMesh {
-  if (body.wardrobeHost) return coatMesh(body.wardrobeHost);
-  if (body.dotStyle) {
+  if (body.wardrobeHost && (!body.outline || body.outline === body.wardrobeHost.outline)) return coatMesh(body.wardrobeHost);
+  if (body.dotStyle && !body.wardrobeHost) {
     const fitted = dotRenderer?.dotMesh(body.dotStyle.catalogId ? 'catalog-' + body.id : body.dotStyle.character ?? body.id);
     if (fitted) return fitted;
   }
   const solid: Solid = body.outline ?? body;
   let m = meshes.get(solid);
-  if (!m) { m = meshOf(solid); meshes.set(solid, m); }
+  if (!m) { m = meshOf(solid, solid.seam); meshes.set(solid, m); }
   return m;
 }
 

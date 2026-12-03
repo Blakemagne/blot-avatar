@@ -1,3 +1,4 @@
+import { fedoraParts } from '../engine/fedora';
 import { fittedBeret, onMount, seatedBeret } from './beret-fit';
 import { eyewearDepth, seatWardrobe } from './wardrobe-contact';
 import { bodyAttachment, fitHeadband, headphoneMount, rigidAttachment, scalpSeat } from './wardrobe-fit';
@@ -17,17 +18,22 @@ export function wardrobeSolids(body: Body, mesh: CoatMesh, motion?: DotFaceMotio
   const style = body.dotStyle;
   if (!style || !dotRenderer) return [];
   const extra = (style.replaceExtra || !style.character && !style.catalogId) && style.extra !== 'None' && style.extra !== 'Headphones' ? dotRenderer.dotMesh(style.extra) : undefined;
-  const mountKey = extra ? (body.wardrobeHost ? 'dot-rounded-triangle' : body.id) + '/' + style.extra : undefined;
+  const cap = style.extra;
+  // Carry the round dot's authored tilt, overhang and proportions onto the hairline.
+  const roundFit = body.wardrobeHost?.id === 'percy' && (cap === 'Hat' || cap === 'Beanie' || cap === 'Crown');
+  const sourceShape = roundFit ? 'dot-circle' : body.wardrobeHost ? 'dot-rounded-triangle' : body.id;
+  const mountKey = extra ? sourceShape + '/' + cap : undefined;
   const fit = mountKey
     ? dotRenderer.builderFittings[mountKey + '/' + style.glasses] ?? dotRenderer.builderFittings[mountKey]
     : undefined;
   const useSeat = style.extra === 'Beret' && !!body.wardrobeHost;
-  const model = !useSeat && body.wardrobeHost && style.extra !== 'None' && dotRenderer.dotMesh('dot-rounded-triangle');
+  const percyPhones = body.wardrobeHost?.id === 'percy' && style.extra === 'Headphones';
+  const model = style.extra !== 'Fedora' && !roundFit && !percyPhones && !useSeat && body.wardrobeHost && style.extra !== 'None' && dotRenderer.dotMesh('dot-rounded-triangle');
   const transferred = model && body.wardrobeHost ? bodyAttachment(body.wardrobeHost, mesh, model.box) : undefined;
   const ornamentMesh = extra && fit && !useSeat ? dotRenderer.fittedMesh(extra, fit) : extra;
   const ornament: DotSolid | undefined = ornamentMesh ? {
     mesh: ornamentMesh, tint, contact: style.extra === 'Bow tie' ? 'bow' : undefined,
-    axes: transferred && model && body.wardrobeHost ? rigidAttachment(body.wardrobeHost, transferred, model.box, ornamentMesh, style.extra) : (fit ? NEUTRAL_ATTACHMENT : dotRenderer.dotAttachments[body.id]?.[style.extra] ?? NEUTRAL_ATTACHMENT), metal: style.extra === 'Crown',
+    axes: transferred && model && body.wardrobeHost ? rigidAttachment(body.wardrobeHost, transferred, model.box, ornamentMesh, style.extra) : (fit ? NEUTRAL_ATTACHMENT : dotRenderer.dotAttachments[sourceShape]?.[style.extra] ?? NEUTRAL_ATTACHMENT), metal: style.extra === 'Crown', coversHair:roundFit,
   } : undefined;
   if (ornament && style.replaceExtra) {
     ornament.axes = dotRenderer.transformAxes(dotRenderer.portraitMount(body).shell, ornament.axes);
@@ -41,7 +47,19 @@ export function wardrobeSolids(body: Body, mesh: CoatMesh, motion?: DotFaceMotio
       solid.axes = axes;
     }
   }
-  if (transferred && body.wardrobeHost && style.extra === 'Headphones') {
+  if (percyPhones) {
+    const [band,...pads] = solids.filter(s=>!s.finish);
+    // The band meets the cups above the glasses arms, then sweeps back
+    // over the parted hair. Keep the gathered hair behind the cushions.
+    band.axes = [.718,0,0, 0,.785,-.084, 0,0,.79, -.009,.02,-.071];
+    for (const pad of pads) {
+      const [x0,y0,z0,x1,y1,z1]=pad.mesh.box;
+      const side=Math.sign(x0+x1);
+      const x=side*.76-.009, y=.024, z=.040;
+      pad.axes=[.57,0,0, 0,.50,0, 0,0,.91,
+        x-.57*(x0+x1)/2,y-.50*(y0+y1)/2,z-.91*(z0+z1)/2];
+    }
+  } else if (transferred && body.wardrobeHost && style.extra === 'Headphones') {
     const [band, ...pads] = solids.filter(solid => !solid.finish);
     const axes = headphoneMount(body.wardrobeHost,mesh,band.mesh,pads.map(pad => pad.mesh),transferred);
     band.mesh = fitHeadband(body.wardrobeHost, band.mesh, axes, transferred[11]);
@@ -52,6 +70,10 @@ export function wardrobeSolids(body: Body, mesh: CoatMesh, motion?: DotFaceMotio
         axes[10] + (axes[4]-scale)*(y0+y1)/2,
         transferred[11] + (axes[8]-scale)*(z0+z1)/2];
     }
+  }
+  if (style.extra === 'Fedora') {
+    const {meshes,axes}=fedoraParts(body);
+    meshes.forEach((mesh,i)=>solids.push({mesh,axes,tint:i===2?[23,21,27]:tint}));
   }
   if (ornament) solids.push(ornament);
   const mount = body.wardrobe?.mounts?.find(m => m.id === style.extraMount);
@@ -68,9 +90,12 @@ export function wardrobeSolids(body: Body, mesh: CoatMesh, motion?: DotFaceMotio
         axes = placed ? seatedBeret(mesh.box,placed) : onMount(source.axes,fittedBeret(source.mesh,sections));
         headwearAxes.set(body,axes);
       }
-      solids.splice(solids.indexOf(source),1,...sections.map(mesh => ({...source,mesh,axes,beret:true})));
+      const percy = body.wardrobeHost?.id === 'percy';
+      solids.splice(solids.indexOf(source),1,...sections.map((section) => ({
+        ...source,mesh:section,axes,beret:true,coversHair:percy,
+      })));
     }
-  } else if (seat && kind) {
+  } else if (seat && kind && kind !== 'Fedora') {
     // Place the lower fifth of a cap at its prescribed seat. Apply one
     // transform to all its pieces so a crown's band and points stay together.
     const gear = solids.filter(s => !s.finish);
@@ -88,7 +113,7 @@ export function wardrobeSolids(body: Body, mesh: CoatMesh, motion?: DotFaceMotio
     }
     if (placement) for (const solid of gear) solid.axes = onMount(placement,solid.axes);
   }
-  if (mount && !mount.seat) {
+  if (mount && !mount.seat && style.extra !== 'Fedora') {
     const gear = solids.filter(s => !s.finish);
     let dx = mountShifts.get(body);
     if (dx === undefined && gear.length) {

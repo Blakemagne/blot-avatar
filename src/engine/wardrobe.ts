@@ -12,6 +12,7 @@ export const DOT_EXTRAS = [
   'Bow tie',
   'Beanie',
   'Hat',
+  'Fedora',
   'Beret',
   'Bulb',
   'Tuft',
@@ -31,7 +32,7 @@ export interface HeadwearSeat {
   width: number;
   roll: number;
 }
-export const headwear = ['Beret', 'Hat', 'Beanie', 'Crown'] as const;
+export const headwear = ['Beret', 'Hat', 'Beanie', 'Crown', 'Fedora'] as const;
 type Headwear = typeof headwear[number];
 
 export interface WardrobeMount {

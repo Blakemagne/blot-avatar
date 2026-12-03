@@ -4,7 +4,7 @@ import { wireSolid } from './percy-wires';
 import type { DotSolid } from '../dot-features';
 
 type Point = readonly [number,number,number];
-function bridge(a:Point,b:Point,c:Point,d:Point): SurfaceWire {
+export function bridge(a:Point,b:Point,c:Point,d:Point): SurfaceWire {
   const points: Point[]=[];
   for(let i=0;i<=24;i++) {
     const t=i/24,s=1-t;
@@ -21,7 +21,7 @@ function rim(side:number,a:number): Point {
   const x=.197*side+u+.12*v;
   return [x,.081-.024*side+v-.12*u,.585-side*.29*u-.11*v];
 }
-function temple(side:number,hinge:Point): Point[] {
+export function temple(side:number,hinge:Point): Point[] {
   const from=Math.atan2(hinge[0],hinge[2]), to=side*1.86;
   const start=Math.hypot(...hinge);
   const clearance=start-headRadius(from,Math.asin(hinge[1]/start));

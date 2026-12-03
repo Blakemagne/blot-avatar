@@ -138,7 +138,7 @@ function createRenderer(restored: () => void): Renderer | null {
     matteBodyLayer: uniform('matteBodyLayer'), feltScale: uniform('feltScale'), feltGain: uniform('feltGain[0]'), feltExtent: uniform('feltExtent'), directLight: uniform('directLight[0]'), shadowWeights: uniform('shadowWeights[0]'),
     fibreDye: uniform('fibreDye[0]'), substrateRGB: uniform('substrateRGB'), substrateScale: uniform('substrateScale[0]'), builderPile: uniform('builderPile'), shellOpacity: uniform('shellOpacity'), contactExtent: uniform('contactExtent'), contactColor: uniform('contactColor[0]'), furLightLayer: uniform('furLightLayer'), tintLayer: uniform('tintLayer'), opticalLayer: uniform('opticalLayer'), fittedGloss: uniform('fittedGloss'), opticalFrame: uniform('opticalFrame'),
     glossCoefficients: uniform('glossCoefficients[0]'), pigmentControls: uniform('pigmentControls'), glossPigment: uniform('glossPigment'), finish: uniform('finish'), ornament: uniform('ornament'), axes: uniform('ornamentAxes'), offset: uniform('ornamentOffset'), metal: uniform('metal'),
-    bodyPile: uniform('bodyPile'), grainScale: uniform('grainScale'), portraitCoat: uniform('portraitCoat'), glossy: uniform('glossy'), dyedMatte: uniform('dyedMatte'), unlit: uniform('unlit'), authoredTint: uniform('authoredTint'), eyePatch: uniform('eyePatch'), eyeRelief: uniform('eyeRelief'), faceBounds: uniform('faceBounds'), measuredLight: uniform('measuredLight'), studio: uniform('studio[0]'), orthographic: uniform('orthographic'),
+    clipPlane: uniform('clipPlane'), bodyPile: uniform('bodyPile'), grainScale: uniform('grainScale'), portraitCoat: uniform('portraitCoat'), glossy: uniform('glossy'), dyedMatte: uniform('dyedMatte'), unlit: uniform('unlit'), authoredTint: uniform('authoredTint'), eyePatch: uniform('eyePatch'), eyeRelief: uniform('eyeRelief'), faceBounds: uniform('faceBounds'), measuredLight: uniform('measuredLight'), studio: uniform('studio[0]'), orthographic: uniform('orthographic'),
     square: uniform('square'), shell: uniform('shell'), strandWidth: uniform('strandWidth'), pass: uniform('pass'), color: uniform('color'),
     eyeMap: uniform('eyeMap'), eyeRange: uniform('eyeRange'), warpN: uniform('warpN'), warpPress: uniform('warpPress'),
     figure: uniform('figure'), rays: uniform('rays'), balls: uniform('balls'), band: uniform('band'), restBall: uniform('restBall'), nowBall: uniform('nowBall'),
@@ -293,6 +293,11 @@ function createRenderer(restored: () => void): Renderer | null {
       gl.enableVertexAttribArray(2);
       gl.vertexAttribPointer(2,2,gl.FLOAT,false,0,0);
     }
+    const surfaceComb = mesh.surfaceComb && buffer(gl.ARRAY_BUFFER,mesh.surfaceComb);
+    if (surfaceComb) {
+      gl.enableVertexAttribArray(3);
+      gl.vertexAttribPointer(3,3,gl.FLOAT,false,0,0);
+    }
     const indices = buffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indices);
     // The strands: one instance per root (position, normal, two random numbers); the shader shapes its eight
     // vertices from gl_VertexID.
@@ -309,7 +314,7 @@ function createRenderer(restored: () => void): Renderer | null {
     gl.bindVertexArray(null);
     const [x0, y0, z0, x1, y1, z1] = mesh.box;
     return {
-      surface, strands, buffers: [vertices,indices,roots,...(grain ? [grain] : []),...(tangents ? [tangents] : [])], indices: mesh.indices.length, roots: mesh.roots.length / 8,
+      surface, strands, buffers: [vertices,indices,roots,...(grain ? [grain] : []),...(surfaceComb ? [surfaceComb] : []),...(tangents ? [tangents] : [])], indices: mesh.indices.length, roots: mesh.roots.length / 8,
       middle: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2],
       extent: [Math.max(1e-3, (x1 - x0) / 2), Math.max(1e-3, (y1 - y0) / 2), Math.max(1e-3, (z1 - z0) / 2)],
       deep: mesh.radius + DEEPER, usedAt: 0,
@@ -423,6 +428,7 @@ function createRenderer(restored: () => void): Renderer | null {
       gl.uniform3f(u.pigmentControls,tint,scale,chroma);
       gl.uniform3f(u.glossPigment,pr,pg,pb);
     }
+    gl.uniform4f(u.clipPlane,0,0,0,0);
     gl.uniform1i(u.ornament, 0);
     gl.uniform1i(u.eyePatch, 0);
     gl.uniform1i(u.metal, 0);
@@ -519,13 +525,14 @@ function createRenderer(restored: () => void): Renderer | null {
     gl.viewport(0, 0, pixels, pixels);
     gl.scissor(0, 0, pixels, pixels);
     const hasSkinInk = f.solids?.some(p => p.skinInk);
+    const headwear = f.solids?.find(p => p.coversHair);
+    if (hasSkinInk || headwear) gl.stencilMask(0xff);
     if (hasSkinInk) {
-      gl.stencilMask(0xff);
       gl.enable(gl.STENCIL_TEST);
       gl.stencilFunc(gl.ALWAYS,1,0xff);
       gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE);
     }
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | (hasSkinInk ? gl.STENCIL_BUFFER_BIT : 0));
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | (hasSkinInk || headwear ? gl.STENCIL_BUFFER_BIT : 0));
     // (A picture held to MAX_PIXELS is drawn at the detail it has, not the one asked for.)
     const { shells, strandPasses, strandWidth } = coatDetail((f.pxPerUnit * pixels) / Math.max(1, f.pixels));
     const drawPile = (geometry: Geometry) => {
@@ -549,7 +556,7 @@ function createRenderer(restored: () => void): Renderer | null {
     if (hasSkinInk) {
       gl.disable(gl.STENCIL_TEST);
       gl.stencilMask(0);
-      gl.stencilFunc(gl.EQUAL,1,0xff);
+      gl.stencilFunc(gl.EQUAL,1,1);
       gl.stencilOp(gl.KEEP,gl.KEEP,gl.KEEP);
     }
     if (fibreDye && assets) {
@@ -630,8 +637,18 @@ function createRenderer(restored: () => void): Renderer | null {
     }
     // Fitted garments keep their authored pile independently of the body haircut.
     gl.uniform1i(u.portraitCoat, character && !f.glossy ? 1 : 0);
-    for (const { mesh, tint, axes, metal, beret, finish, material, insetSurface, portraitSection, pileTint, catalogCrownLayer, faceLayer, skinInk } of f.solids ?? []) {
-      if (skinInk) gl.enable(gl.STENCIL_TEST);
+    for (const { mesh, tint, axes, clipPlane, metal, beret, coversHair, underHeadwear, finish, material, insetSurface, portraitSection, pileTint, catalogCrownLayer, faceLayer, skinInk } of f.solids ?? []) {
+      // Bit one records visible headwear after depth testing against the head.
+      // Loose locks end precisely at that edge, including on subpixel samples.
+      const maskHair = headwear && underHeadwear;
+      if (coversHair || maskHair || skinInk) {
+        gl.enable(gl.STENCIL_TEST);
+        gl.stencilMask(coversHair ? 2 : 0);
+        if (coversHair) gl.stencilFunc(gl.ALWAYS,2,2);
+        else if (maskHair) gl.stencilFunc(gl.EQUAL,0,2);
+        else gl.stencilFunc(gl.EQUAL,1,1);
+        gl.stencilOp(gl.KEEP,gl.KEEP,coversHair ? gl.REPLACE : gl.KEEP);
+      }
       const part = geometryOf(mesh);
       gl.uniform1i(u.eyePatch,faceLayer !== undefined ? 1 : 0);
       if (faceLayer !== undefined) {
@@ -675,6 +692,8 @@ function createRenderer(restored: () => void): Renderer | null {
       gl.uniform1i(u.pass, PASS.body);
       gl.uniform1i(u.ornament, 1);
       gl.uniform1i(u.metal, polished ? 1 : 0);
+      if (clipPlane) gl.uniform4f(u.clipPlane,...clipPlane);
+      else gl.uniform4f(u.clipPlane,0,0,0,0);
       gl.uniformMatrix3fv(u.axes, false, Float32Array.from(axes.slice(0, 9)));
       gl.uniform3f(u.offset, axes[9], axes[10], axes[11]);
       gl.uniform3f(u.color, tint[0] / 255, tint[1] / 255, tint[2] / 255);
@@ -694,7 +713,7 @@ function createRenderer(restored: () => void): Renderer | null {
         gl.depthMask(true);
         gl.disable(gl.BLEND);
       }
-      if (skinInk) gl.disable(gl.STENCIL_TEST);
+      if (coversHair || maskHair || skinInk) gl.disable(gl.STENCIL_TEST);
     }
     gl.bindVertexArray(null);
     return { canvas, x: 0, y: canvas.height - pixels, size: pixels };

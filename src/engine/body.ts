@@ -16,6 +16,8 @@ export interface SurfaceWire {
   radius: number;
   /** Radius at the last point of an open, tapered strand. */
   tipRadius?: number;
+  /** Fill this closed rim with angle-dependent reflective glass. */
+  reflectiveLens?: boolean;
   /** Existing frame wires yield to replacement glasses. Facial strands stay attached. */
   eyewear?: boolean;
   paint?: string;
@@ -160,7 +162,7 @@ export interface Body {
   /** A distinct front and back need a continuous full rotation for the spin poke. */
   fullSpin?: boolean;
   /** Head orientation when awake, idle and looking ahead. */
-  neutralAim?: Readonly<Pick<import('./math').Pose, 'yaw' | 'pitch'>>;
+  neutralAim?: Readonly<Pick<import('./math').Pose, 'yaw' | 'pitch'> & {roll?:number}>;
   /**
    * What is drawn as the body's outline, when that is not all of `pieces`: the eyes always ride on `pieces`.
    * For a face that swells a little out of the body it is drawn on (the blob's). Whatever is left out must
@@ -175,6 +177,7 @@ export interface Body {
   /** Matching surface details for vector output and the depth-tested material renderer. */
   surfaceDetails?: {
     wires?(): readonly SurfaceWire[];
+    patchClip?(body: Body): readonly [number,number,number,number] | undefined;
     patches(): readonly SurfacePatch[];
     solids(body: Body): readonly import('./dot-features').DotSolid[];
   };
@@ -190,7 +193,11 @@ export function usesDotRig(body?: Body): body is Body & { dotStyle: Readonly<Dot
 }
 
 /** Pieces, and nothing else: all that an outline is worked out from. */
-export interface Solid { readonly pieces: readonly Piece[] }
+export interface Solid {
+  readonly pieces: readonly Piece[];
+  /** Distance in body units over which shading normals blend at piece intersections. */
+  readonly seam?: number;
+}
 
 /** A flat face of a piece: the plane n . p = d, and the triangle of points where it touches three spheres. */
 interface Tri { nx: number; ny: number; nz: number; d: number; ax: number; ay: number; az: number; bx: number; by: number; bz: number; cx: number; cy: number; cz: number }

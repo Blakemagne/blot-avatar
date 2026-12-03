@@ -1,3 +1,4 @@
+import { fedoraLayers } from './fedora';
 import { prepare, surfaceTop, type Body, type Piece, type Sphere } from './body';
 import { dotRenderer } from './dot-renderer-registry';
 import { dotDepth, DOT_RADIUS } from './dot-depth';
@@ -269,6 +270,7 @@ export function dotFace(
 /** Solid pieces in body coordinates. Use the frontal bounds so headwear stays seated as the body rotates. */
 export function dotExtra(body: Body, style: DotStyle, rotation: Mat3, rim: number): Part[] {
   if (style.extra === 'None') return [];
+  if (style.extra === 'Fedora') return fedoraLayers(body,rotation,style.extraColour);
   if (style.extra === 'Beret' && dotRenderer) {
     const profiles = dotRenderer.beretProfile(body);
     return profiles.map((points,i) => {

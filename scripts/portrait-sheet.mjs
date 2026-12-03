@@ -21,7 +21,7 @@ try {
     const recipes = [...Object.entries(DOT_CHARACTERS), ...DOT_CATALOG.map(item => ['catalog/' + item.id, item.appearance])];
     const wardrobe = { glasses: DOT_GLASSES, extra: DOT_EXTRAS };
     for (const [part, values] of Object.entries(wardrobe)) {
-      for (const value of values.filter(value => value !== 'None')) {
+      for (const value of values.filter(value => value !== 'None' && value !== 'Fedora')) {
         recipes.push([part + '/' + value, {
           shape: 'dot-circle', colour: '#08B8AE', texture: 'Glossy',
           extraColour: '#DF9E68', [part]: value,

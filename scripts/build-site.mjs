@@ -58,7 +58,7 @@ async function statics() {
   const thumbnails = JSON.parse(await readFile(path.join(site, 'portraits.json'), 'utf8'));
   const keys = [...Object.keys(DOT_CHARACTERS), ...DOT_CATALOG.map(row => 'catalog/' + row.id)];
   for (const [part, values] of Object.entries({ glasses: DOT_GLASSES, extra: DOT_EXTRAS })) {
-    keys.push(...values.filter(value => value !== 'None').map(value => part + '/' + value));
+    keys.push(...values.filter(value => value !== 'None' && value !== 'Fedora').map(value => part + '/' + value));
   }
   if (JSON.stringify(keys) !== JSON.stringify(thumbnails.keys)) {
     throw new Error('portrait catalog changed; regenerate the thumbnails with node scripts/portrait-sheet.mjs');

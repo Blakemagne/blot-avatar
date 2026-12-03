@@ -15,6 +15,8 @@ export interface CoatMesh {
   vertices: Float32Array;
   /** Optional unit-circle strand coordinate per vertex on groomed hair. */
   grain?: Float32Array;
+  /** Local comb direction per surface vertex for the undercoat. */
+  surfaceComb?: Float32Array;
   /** Local comb direction for each root on a groomed surface. */
   tangents?: Float32Array;
   /** Triangles, three vertex indices each, wound counter-clockwise seen from outside their piece. */

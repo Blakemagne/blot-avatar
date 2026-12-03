@@ -305,10 +305,15 @@ export function percyPaint(skin: string): Record<string,string> | undefined {
   ] as const) {
     if (contrast(skin,native[part]) < minimum) paint[part] = contrast(skin,light) > contrast(skin,dark) ? light : dark;
   }
-  if (contrast(skin,native.hair) < 1.6) Object.assign(paint, {
-    hair:'#878090','crown hair':'#878090','hair fibre':'#97909F','hair sheen':'#AAA2B2',
-    'hair shadow':'#6E6777','tail fibre':'#928A9C','tail sheen':'#A49CAD','hair tie':'#61485D',
-  });
+  if (paint.ink) {
+    const pale = paint.ink === '#FAF8FF';
+    Object.assign(paint, {
+      hair:paint.ink,'crown hair':paint.ink,
+      'hair fibre':pale?'#eae7f0':'#24212b','hair sheen':pale?'#ffffff':'#35303e',
+      'hair shadow':pale?'#c9c5d1':'#0d0c12','tail fibre':pale?'#e5e1ea':'#201d27',
+      'tail sheen':pale?'#ffffff':'#302c38',
+    });
+  }
   return Object.keys(paint).length ? paint : undefined;
 }
 
@@ -331,6 +336,14 @@ export function stillSvg(shape: Shape, colour: string, size = 512, body = bodyOf
     ...layers.filter(l => l.front && !l.overEyes), ...d.eyes.map(path => ({ d:path,fill:ink })),
     ...layers.filter(l => l.overEyes), ...effects('front'),
   ], size, d.viewBox);
+}
+
+export function percyPartPreview(part:'eyes'|'glasses'|'fedora'):string {
+  const body=part==='fedora' ? avatarParts('percy',{extra:'Fedora'}).body : bodyOf('percy');
+  const drawing=drawAvatar(body,'#DBD8EB',stillState('percy',180),180);
+  const paths=part==='eyes' ? drawing.eyes.map(d=>({d,fill:'#332f3c'}))
+    : (drawing.layers ?? []).filter(l=>part==='fedora' ? l.id.startsWith('fedora ') : /rim$|^bridge$/.test(l.id));
+  return croppedSvg(paths,54,drawing.viewBox);
 }
 
 /** Front-facing eye geometry on a common swatch, including the inserts and catchlights. */

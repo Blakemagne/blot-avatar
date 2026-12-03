@@ -23,7 +23,7 @@ export interface DotAppearance extends Partial<Omit<DotStyle, 'depthScale' | 'po
 
 /** Extras offered by a named body, imported definition or already dressed wearer. */
 export function dotExtras(shape: Shape | Body): readonly DotStyle['extra'][] {
-  const wearer = typeof shape === 'string' ? DOT_SHAPES.find(item => item.id === shape) : shape;
+  const wearer = typeof shape === 'string' ? bodyOf(shape) : shape;
   const extras = wearer?.wardrobe?.extras;
   return extras ? DOT_EXTRAS.filter(extra => extra === 'None' || extras.includes(extra)) : DOT_EXTRAS;
 }
@@ -61,7 +61,7 @@ export function avatarParts(wearer: Shape | Body, parts: AvatarParts = {}) {
   const shape = custom ? wearer.id : wearer;
   const prior = custom ? wearer.dotStyle : undefined;
   const source = custom ? wardrobeSources.get(wearer) ?? wearer.wardrobeHost ?? wearer : bodyOf(shape);
-  const eyes = parts.eyes ?? (prior?.originalEyes ? undefined : prior?.eyes);
+  const eyes = source === bodyOf('percy') ? undefined : parts.eyes ?? (prior?.originalEyes ? undefined : prior?.eyes);
   const extra = parts.extra ?? prior?.extra;
   if (custom && prior && Object.entries(parts).every(([key, value]) =>
     value === undefined || value === prior[key as keyof AvatarParts] && !(key === 'eyes' && prior.originalEyes))) {
@@ -88,7 +88,7 @@ export function avatarParts(wearer: Shape | Body, parts: AvatarParts = {}) {
     eyes: native && source.id === 'dot-rounded-head-with-two-ears' ? 'Oval' : eyes ?? 'Oval',
     glasses: parts.glasses ?? prior?.glasses ?? 'None',
     extra: extra && (!source.wardrobe?.extras || source.wardrobe.extras.includes(extra)) ? extra : 'None',
-    extraColour: parts.extraColour ?? prior?.extraColour ?? '#1F1F1F',
+    extraColour: parts.extraColour ?? (extra === 'Fedora' && prior?.extra !== extra ? '#EC233E' : prior?.extraColour ?? '#1F1F1F'),
   };
   if (source.wardrobe?.glasses && !source.wardrobe.glasses.includes(style.glasses)) style.glasses = 'None';
   setMount(source, style, parts.extraMount ?? prior?.extraMount);
@@ -122,7 +122,7 @@ export function dotAvatar(
     catalogId: matches && !options.character ? options.catalogId : undefined,
     glasses: options.glasses ?? 'None',
     extra: options.extra && dotExtras(shape.id).includes(options.extra) ? options.extra : 'None',
-    extraColour: options.extraColour ?? '#1F1F1F',
+    extraColour: options.extraColour ?? (options.extra === 'Fedora' ? '#EC233E' : '#1F1F1F'),
   };
   if (matches && options.parts) {
     const p = options.parts;
@@ -136,6 +136,7 @@ export function dotAvatar(
     }
     if (p.extra && p.extra !== style.extra && dotExtras(shape.id).includes(p.extra)) {
       style.extra = p.extra;
+      if (p.extra === 'Fedora' && !p.extraColour) style.extraColour = '#EC233E';
       style.replaceExtra = true;
     }
     if (p.extraColour && p.extraColour !== style.extraColour) {

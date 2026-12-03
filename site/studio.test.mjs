@@ -169,6 +169,8 @@ test('percy keeps his preset colours and his facial details remain legible on cu
   assert.equal(S.percyPaint('#DBD8EB'), undefined);
   for (const [skin] of [...DOT_COLOURS,...BOT_COLOURS,['#332F3C'],['#625B70']]) {
     const paint = {...original,...S.percyPaint(skin)};
+    assert.equal(paint.hair,paint.ink);
+    assert.equal(paint['crown hair'],paint.ink);
     for (const [key,minimum] of [['ink',4],['stubble',2.6],['chin shade',1.8]]) {
       assert.ok(contrast(skin,paint[key])>=minimum,skin+' '+key);
     }

@@ -12,10 +12,12 @@
 
 import { blocked, prepare, type Body, type Hit, type Prep } from './body';
 import { surfaceAt } from './field';
-import { D, area, cameraInBody, project, type Mat3 } from './math';
+import { D, area, cameraInBody, inside, project, type Mat3 } from './math';
 
 /** What keeps an eye tidy at the body's edge (screen units: 1 = half the drawing box). */
 export interface Trim {
+  /** Projected front layers above a painted contour. */
+  cover?: readonly Float64Array[];
   /** Clip a painted contour directly between its visible endpoints. */
   straightEdge?: boolean;
   /** The body's outline for this pose: one convex polygon per piece, as `silhouette` gives it. */
@@ -42,6 +44,7 @@ let X = 0, Y = 0, Z = 0;
  * the face describes them from the front, upright and level, on any surface. True when the camera can see the
  * point from the current pose; X, Y, Z is the point.
  */
+let cover: Trim['cover'];
 function see(u: number, v: number): boolean {
   // The back of the body is the front mirrored; mirror u too, so the viewer's left eye stays on the left.
   if (back) u = -u;
@@ -57,7 +60,8 @@ function see(u: number, v: number): boolean {
   if (hit.nx * dx + hit.ny * dy + nz * dz <= 0) return false;
   if (fenced) {
     const s = D / (D - (R[6] * X + R[7] * Y + R[8] * Z));
-    if (!clear((R[0] * X + R[1] * Y + R[2] * Z) * s, -(R[3] * X + R[4] * Y + R[5] * Z) * s)) return false;
+    const px = (R[0]*X+R[1]*Y+R[2]*Z)*s, py = -(R[3]*X+R[4]*Y+R[5]*Z)*s;
+    if (!clear(px,py) || (dy>0 && cover?.some(p=>inside(p,px,py)))) return false;
   }
   if (!many) return true;
   const l = Math.hypot(dx, dy, dz);
@@ -199,6 +203,7 @@ let screen = new Float64Array(256);
 export function eyePolys(of: Body, rot: Mat3, cu: number, cv: number, outline: ArrayLike<number>, trim?: Trim, frontOnly = false): Float64Array[] {
   body = of; prep = prepare(frontOnly ? of.outline ?? of : of); R = rot;
   fenced = false;
+  cover = trim?.cover;
   if (trim) fence(trim.outline, trim.rim);
   const thin = trim ? trim.thin : 0;
   many = prep.pieces.length > 1;

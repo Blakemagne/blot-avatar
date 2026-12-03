@@ -302,6 +302,7 @@ export class Rig {
   private idle: boolean;
   private blinks: boolean;
   private eyeX = new Spring(EYE_RATE); private eyeY = new Spring(EYE_RATE);
+  private aimRoll = 0;
   private yaw = new Spring(BODY_RATE); private pitch = new Spring(BODY_RATE); private roll = new Spring(BODY_RATE);
   /** A look set from outside; while there is one the idle drift waits. */
   private target: { x: number; y: number } | null = null;
@@ -414,7 +415,7 @@ export class Rig {
     // frame, as after a look: the first picture is the one it was built with.)
     this.wanderAt = Math.floor(this.rnd() * 60000);
     this.awake.x = this.awake.to = 1;
-    const at = opts.pose ?? (opts.body?.neutralAim && {...opts.body.neutralAim,roll:0});
+    const at = opts.pose ?? (opts.body?.neutralAim && {roll:0,...opts.body.neutralAim});
     if (at) {
       this.yaw.x = this.yaw.to = at.yaw; this.pitch.x = this.pitch.to = at.pitch; this.roll.x = at.roll;
       this.state.pose = { yaw: at.yaw, pitch: at.pitch, roll: at.roll };
@@ -541,7 +542,7 @@ export class Rig {
 
   /** Aim the eyes. The body is never aimed at the target: it turns after the eyes (see `step`). */
   private aim(x: number, y: number, roll: number): void {
-    this.eyeX.to = x; this.eyeY.to = y; this.roll.to = roll;
+    this.eyeX.to = x; this.eyeY.to = y; this.aimRoll = roll;
   }
 
   /** The share of a full look this body takes (Body.look): 1 unless it declares less. */
@@ -869,6 +870,7 @@ export class Rig {
     const basePose = home ?? (act === 'idle' && !this.target ? s.body?.neutralAim : undefined);
     this.yaw.to = this.eyeX.x * LOOK_YAW * (act === 'working' ? WORK_FOLLOW : 1) + (basePose?.yaw ?? 0);
     this.pitch.to = this.eyeY.x * LOOK_PITCH + (basePose?.pitch ?? 0);
+    this.roll.to = this.aimRoll + (home ? 0 : basePose?.roll ?? 0);
     if (dotGaze && (this.target || (act === 'idle' && !home))) {
       this.yaw.to = .055 * (this.target?.x ?? 0) * this.flipTo;
       this.pitch.to = .035 * (this.target?.y ?? 0);

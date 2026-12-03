@@ -16,7 +16,7 @@ for (const [colour, name] of DOT_COLOURS) {
   if (name !== 'Cyan') cases['color-' + id(name)] = { colour };
 }
 for (const [category, choices, base] of [['eyes', DOT_EYES, 'Oval'], ['glasses', DOT_GLASSES, 'None'], ['extra', DOT_EXTRAS, 'None']]) {
-  for (const value of choices) if (value !== base) cases[category + '-' + id(value)] = { [category]: value };
+  for (const value of choices) if (value !== base && value !== 'Fedora') cases[category + '-' + id(value)] = { [category]: value };
 }
 for (const [id, extra] of [['orb', 'Bulb'], ['crown', 'Crown']]) {
   for (const [extraColour, label] of DOT_EXTRA_COLOURS) cases['tint-' + id + '-' + key(label)] = { extra, extraColour };

@@ -223,7 +223,7 @@ export function createLive(p: LiveProps): Live {
   const idleOf = (q: LiveProps): boolean => !q.activity || q.activity === 'idle';
   const wantOf = (q: LiveProps) => {
     const body = q.body ?? bodyOf(q.shape);
-    const calm = q.rests ? stillState(q.shape,q.size) : idleOf(q) && body.neutralAim ? {...FRONT,pose:{...body.neutralAim,roll:0}} : FRONT;
+    const calm = q.rests ? stillState(q.shape,q.size) : idleOf(q) && body.neutralAim ? {...FRONT,pose:{roll:0,...body.neutralAim}} : FRONT;
     return { body, size: q.size, follow: q.follow, within: q.followIn ?? null, feel: { reach: q.followReach, most: q.followMost } as Feel, level: q.level, calm: calmOf(calm,q), coat: paintedMaterial(q) ? COAT : undefined };
   };
   // What the frame loop reads. Replaced on every want(), so that a new prop never restarts the loop.
