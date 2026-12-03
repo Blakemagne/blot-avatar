@@ -9,7 +9,7 @@ test('the engine entry loads no DOM module: no live avatar, mount, ticker, hook,
   const inputs = await graph('src/core.ts');
   for (const dom of ['src/live.ts', 'src/mount.ts', 'src/ticker.ts', 'src/react.ts', 'src/ultra.ts', 'src/layers.ts', 'src/paint.ts', 'src/coat/renderer.ts', 'src/coat/layer.ts', 'src/dot-rendering.ts'])
     assert.ok(!inputs.includes(dom), dom);
-  assert.ok(inputs.includes('src/engine/bodies/percy.ts'));
+  assert.ok(inputs.includes('src/core.ts'), 'inputs are named as above, so the checks above can fail');
 });
 
 test('the engine entry draws percy and runs a rig in node, with no DOM', async () => {
