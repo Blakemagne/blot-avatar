@@ -16,8 +16,6 @@ export interface SurfaceWire {
   radius: number;
   /** Radius at the last point of an open, tapered strand. */
   tipRadius?: number;
-  /** Fill this closed rim with angle-dependent reflective glass. */
-  reflectiveLens?: boolean;
   /** Existing frame wires yield to replacement glasses. Facial strands stay attached. */
   eyewear?: boolean;
   paint?: string;

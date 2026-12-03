@@ -1332,21 +1332,3 @@ test('percy and his custom outfits share two finishes while the dot named percy 
   const other = dotAvatar(DOT_CATALOG.find(row=>row.id==='percy').appearance);
   assert.equal(paintedMaterial({...other, size:96, material:'long-hair'}), 'long-hair');
 });
-
-test('percy’s trial lenses hide the eyes face-on and retain their sheen at oblique angles', () => {
-  const source=bodyOf('percy'), details=source.surfaceDetails;
-  const wires=details.wires().map(w=>w.closed ? {...w,reflectiveLens:true} : w);
-  const body={...source,surfaceDetails:{...details,wires:()=>wires}};
-  const lenses=(yaw,wearer=body)=>drawAvatar(wearer,'#ddd',{...front,pose:{yaw,pitch:0,roll:0}},220)
-    .layers.filter(layer=>layer.id.endsWith('rim glass'));
-  const direct=lenses(0), oblique=lenses(-.55);
-  assert.equal(direct.length,2);
-  assert.equal(oblique.length,2);
-  assert.ok(direct.every(layer=>layer.overEyes===1));
-  assert.ok(oblique.every(layer=>layer.overEyes>=.45 && layer.overEyes<.56));
-  for (let degrees=-180; degrees<=180; degrees+=5) {
-    assert.ok(lenses(degrees*Math.PI/180).every(layer=>layer.overEyes>=.45));
-  }
-  assert.deepEqual(lenses(Math.PI),[]);
-  assert.deepEqual(lenses(0,source),[]);
-});

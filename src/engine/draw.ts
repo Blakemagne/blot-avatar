@@ -2,7 +2,7 @@ import type { DotFaceMotion } from './dot-features';
 // One frame: (body, colour, rig state, drawn size) in, everything a renderer needs out.
 
 import { hiddenFrom, prepare, type Body, type Decal } from './body';
-import { lensReflection, wirePolys } from './wire';
+import { wirePolys } from './wire';
 import { antennaPieces, decalOutline } from './decals';
 import { coversEyes, dotFace, dotExtra } from './dot-parts';
 import { smooth } from './ease';
@@ -141,8 +141,8 @@ export interface DrawnCoat {
 
 /** One more path of a drawing: an antenna, a decal. */
 export interface Layer {
-  /** True for an opaque frame, or the fraction of eye ink occluded by reflective glass. */
-  overEyes?: boolean | number;
+  /** A spectacle frame that occludes the host's original eye paths. */
+  overEyes?: boolean;
   solid?: boolean;
   /** The antenna's or the decal's name, the same from frame to frame. */
   id: string;
@@ -570,7 +570,7 @@ export function effectShapes(body: Body, state: RigState, size: number): FxPart[
 }
 
 /** A layer before it is a path: screen polygons, and what it is. */
-interface Piece { overEyes?: boolean | number; solid?: boolean; id: string; part: string; fill: string; front: boolean; polys: Float64Array[] }
+interface Piece { overEyes?: boolean; solid?: boolean; id: string; part: string; fill: string; front: boolean; polys: Float64Array[] }
 
 /** Project visible runs of ribbon quads. Shared edges stay inside a single filled path. */
 function paintSurface(body: Body, rot: Mat3, scale: number, solid: boolean, out: Piece[]) {
@@ -579,14 +579,6 @@ function paintSurface(body: Body, rot: Mat3, scale: number, solid: boolean, out:
     for (const wire of body.surfaceDetails.wires()) {
       if (wire.eyewear !== false && body.dotStyle && body.dotStyle.glasses !== 'None') continue;
       const part = wire.paint ?? 'ink';
-      if (wire.reflectiveLens && wire.closed) {
-        for (const [name,vertices,opacity,rgb] of lensReflection(wire,head,rot,scale)) {
-          if (vertices.length < 3) continue;
-          const id = wire.id + ' ' + name;
-          out.push({ id, part:id, front:true, overEyes:opacity, fill:`rgba(${rgb},${opacity})`,
-            polys:[Float64Array.from(vertices.flatMap(p=>[p.x,p.y]))] });
-        }
-      }
       const polys=wirePolys(wire,head,rot,scale);
       if (!polys.length) continue;
       const previous=out[out.length-1];
@@ -753,7 +745,7 @@ export function drawAvatar(body: Body, colour: string, state: RigState, size: nu
   if (layers.length) {
     // The ones behind first, then the ones in front: the order to paint them in.
     out.layers = [...layers.filter((l) => !l.front), ...layers.filter((l) => l.front)]
-      .map((l) => ({ id: l.id, part: l.part, d: toPath(l.polys, UNIT, MID), fill: l.fill, front: l.front, ...(l.solid ? { solid: true } : {}), ...(l.overEyes ? { overEyes: l.overEyes } : {}) }));
+      .map((l) => ({ id: l.id, part: l.part, d: toPath(l.polys, UNIT, MID), fill: l.fill, front: l.front, ...(l.solid ? { solid: true } : {}), ...(l.overEyes ? { overEyes: true } : {}) }));
   }
   const parts = shadow || state.fx?.length ? effectsOf(state, frame, size, shadow, opacity) : null;
   if (parts && parts.length) out.effects = parts.filter((p) => p.opacity > 0.004 && p.polys.length).map((p) => ({ layer: p.layer, role: p.role, opacity: Math.round(p.opacity * 1000) / 1000, d: toPath(p.polys, UNIT, MID) }));

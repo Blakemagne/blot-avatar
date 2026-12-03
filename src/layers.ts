@@ -75,7 +75,6 @@ export function clipEyes(left: SVGPathElement | null, right: SVGPathElement | nu
       rim.setAttribute('fill-rule', 'evenodd');
       mask.appendChild(rim);
     }
-    rim.setAttribute('fill-opacity', typeof frame.overEyes === 'number' ? String(frame.overEyes) : '1');
     rim.setAttribute('d', frame.d);
   });
   while (mask.children.length > frames.length + 1) mask.lastElementChild!.remove();

@@ -16,7 +16,6 @@ import {
 import { cue, eyes, head, toward, wave } from '@blot/avatar/moves';
 import { colorPicker, contrast } from './picker';
 import PROMPT from './prompt.md';
-import { earCreases, earCreaseMesh, earPieces, previousFace } from './percy-trials';
 import portraitSheet from './portraits.json';
 import {
   AGENTS, designBrief, percyPaint, studioBodyFrame, freeId, isAgent, parseImport, percyPartPreview, eyePreview, readColour, readMaterial, readShare, repairBrief, reviveYours, shareLink, stillSvg, type Agent,
@@ -273,35 +272,7 @@ function currentRecipe() {
   return { ...recipe, ...(changedParts ? { parts: { ...wardrobe } } : {}), ...(recipe.catalogId && catalogGloss ? { catalogGloss: true } : {}),
     ...(tintExtra ? { tintExtra: true, extraColour: wardrobe.extraColour } : {}) };
 }
-const localPercy = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
-const faceTrial = $<HTMLSelectElement>('[data-percy-face]');
-const earTrial = $<HTMLInputElement>('[data-percy-ears]');
-const glareTrial = $<HTMLInputElement>('[data-percy-glare]');
-let lastTrial: { source: ReturnType<typeof bodyOf>; key: string; body: ReturnType<typeof bodyOf> } | undefined;
 function outfit() {
-  const base = baseOutfit();
-  if (!localPercy || pg.key !== percyEntry.key) return base;
-  const source = base.body!;
-  const face = faceTrial.value;
-  const glare = glareTrial.checked && (!source.dotStyle || source.dotStyle.glasses === 'None');
-  if (face === 'reference' && !glare && !earTrial.checked) return base;
-  const key = face + glare + earTrial.checked;
-  if (lastTrial?.source !== source || lastTrial.key !== key) {
-    const model = face === 'reference' ? source : previousFace(source);
-    const details = model.surfaceDetails!;
-    const showEars = earTrial.checked;
-    const frameWires = details.wires!();
-    const wires = glare ? frameWires.map(w=>w.closed ? {...w,reflectiveLens:true} : w) : frameWires;
-    const outline = showEars ? {seam:.032,pieces:[...model.pieces,...earPieces]} : model.outline ?? {pieces:model.pieces};
-    const body: typeof source = {...model, wardrobeHost:bodyOf('percy'),pieces:outline.pieces,outline,
-      decals:face === 'minimal' ? model.decals!.filter(d=>d.id === 'chin fold') : model.decals,
-      surfaceDetails:{...details,wires:()=>showEars ? [...wires,...earCreases] : wires,
-        solids:wearer=>showEars ? [...details.solids(wearer),earCreaseMesh()] : details.solids(wearer)}};
-    lastTrial = {source,key,body};
-  }
-  return {...base,body:lastTrial.body};
-}
-function baseOutfit() {
   const shape = entry(pg.key).shape;
   const recipe = currentRecipe();
   if (recipe && recipe.shape === shape) return dotAvatar(recipe);
@@ -929,7 +900,6 @@ for (const [hex, name] of [...DOT_EXTRA_COLOURS,['#EC233E','Red']]) {
     paint();
   });
 }
-for (const control of [faceTrial,glareTrial,earTrial]) control.addEventListener('change',()=>paint(true));
 function syncWardrobe() {
   const isPercy = pg.key === percyEntry.key;
   if (isPercy) {
@@ -937,8 +907,6 @@ function syncWardrobe() {
     delete wardrobe.glasses;
     if (wardrobe.extra && !bodyOf('percy').wardrobe!.extras!.includes(wardrobe.extra)) delete wardrobe.extra;
   }
-  $('[data-percy-lab]').hidden = !localPercy || pg.key !== percyEntry.key;
-  glareTrial.disabled = !!wardrobe.glasses && wardrobe.glasses !== 'None';
   const body = outfit().body;
   const id = body?.id ?? '';
   const style = body?.dotStyle;
