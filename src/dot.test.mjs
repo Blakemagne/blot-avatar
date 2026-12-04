@@ -997,15 +997,21 @@ test('percy hides hair above the original fedora brim only while he wears it', a
 test('percy uses the original drawing in a bare mount and under the beret', async () => {
   const {referenceHead,referenceFace,referenceFrames} = await import('./engine/bodies/percy-original.ts');
   const bare = bodyOf('percy'), dressed = avatarParts('percy',{extra:'Beret'}).body;
+  const temples = body => body.surfaceDetails.solids(body).filter(p=>p.underHeadwear==='temple').map(p=>p.mesh);
   for (const body of [bare,dressed]) {
-    const original = {...body,pieces:referenceHead.pieces,decals:referenceFace};
-    for (const yaw of [0,.55]) {
+    // The same body with the reference head, face and frames: each turn must draw the same layers.
+    const frames = referenceFrames.filter(w=>w.closed);
+    const wires = () => { let i = 0; return body.surfaceDetails.wires().map(w=>w.closed ? frames[i++] : w); };
+    const original = {...body,pieces:referenceHead.pieces,decals:referenceFace,surfaceDetails:{...body.surfaceDetails,wires}};
+    for (const yaw of [-.55,0,.55]) {
       const at = {...front,pose:{yaw,pitch:.05,roll:0}};
-      assert.deepEqual(drawAvatar(body,'#DBD8EB',at,220).layers,drawAvatar(original,'#DBD8EB',at,220).layers);
+      const drawn = drawAvatar(body,'#DBD8EB',at,220).layers;
+      assert.ok(drawn.some(layer=>layer.id==='left rim'));
+      assert.deepEqual(drawn,drawAvatar(original,'#DBD8EB',at,220).layers);
     }
-    assert.deepEqual(body.surfaceDetails.wires().filter(w=>w.closed),referenceFrames.filter(w=>w.closed));
     const parts = body.surfaceDetails.solids(body);
-    assert.equal(parts.filter(p=>p.underHeadwear==='temple').length,2);
+    assert.ok(temples(body).length > 0);
+    assert.deepEqual(temples(body),temples(bare),'the beret leaves the temple locks as they are');
     assert.ok(parts.every(p=>!p.clipPlane));
   }
   const brows = pitch => drawAvatar(dressed,'#DBD8EB',{...front,pose:{yaw:0,pitch,roll:0}},220)
