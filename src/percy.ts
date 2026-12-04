@@ -4,7 +4,8 @@
 //   import { PERCY_COLOUR, PERCY_MATERIAL } from '@blot/avatar/percy';
 //   mount(host, { shape: 'percy', color: PERCY_COLOUR, material: PERCY_MATERIAL, size: 96 });
 //
-// He is also in BODIES as 'percy'. His hats come from avatarParts('percy', { extra }) in '@blot/avatar'.
+// bodyFor('percy') and bodyOf('percy') return him too; he is not in BODIES, which holds the dot-shape bodies.
+// His hats come from avatarParts('percy', { extra }) in '@blot/avatar'.
 
 export { percy as PERCY, percyPortrait } from './engine/bodies/percy';
 /** His own colour. */
