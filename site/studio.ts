@@ -433,6 +433,26 @@ export function dragTurn(from: number, dx: number, width: number): number {
 export function holdTurn(rig: Rig, yaw: number | null): void {
   rig.rest(yaw === null ? null : { yaw, pitch: 0, roll: 0 });
 }
+/**
+ * His panel: the body his face is on (null: his own head or whole body), and the mood or the antenna pose picked
+ * last (one at a time: each holds his antennas where it says). A link and a saved look keep the body and the pose.
+ */
+export interface JacrispyPanel { on: string | null; mood: string | null; pose: string | null }
+export const JACRISPY_PANEL: JacrispyPanel = { on: null, mood: null, pose: null };
+/**
+ * The panel after a pick: his head or whole body (his own face again), his face on another body, a mood or a pose.
+ * A change of body keeps the antennas as they are held, so it keeps the mood or pose that holds them.
+ */
+export function jacrispyPanel(p: JacrispyPanel, pick: { body: true } | { on: string | null } | { mood: string } | { pose: string }): JacrispyPanel {
+  if ('body' in pick) return { ...p, on: null };
+  if ('on' in pick) return { ...p, on: pick.on };
+  if ('mood' in pick) return { ...p, mood: pick.mood, pose: null };
+  return { ...p, pose: pick.pose, mood: null };
+}
+/** The panel as a link keeps it. */
+export const panelLook = (p: JacrispyPanel): JacrispyLook => ({ on: p.on, antennas: p.pose });
+/** The panel a link (or a saved look) to him gives back. */
+export const panelOf = (shared: Shared): JacrispyPanel => ({ on: shared.on ?? null, mood: null, pose: shared.antennas ?? null });
 
 // ---- A still to download
 

@@ -398,17 +398,34 @@ test('a link to him keeps his head or whole body, his face on another body and h
   assert.equal(other.searchParams.has('on') || other.searchParams.has('antennas'), false);
 });
 
-test('the copy link and Save Look carry his panel, and a link or saved look to him puts it back', async () => {
-  const { readFileSync } = await import('node:fs');
-  const main = readFileSync(new URL('./main.ts', import.meta.url), 'utf8');
-  // Both buttons write appearanceLink(), which hands shareLink his face on and his pose.
-  assert.match(main, /const jac = isJac\(\) \? \{ on: jacOn, antennas: jacLast\?\.pose \?\? null \} : undefined;\n\s+const url = new URL\(shareLink\(.*pg\.material, jac\)\);/);
-  assert.match(main, /doButton\('link'\)[\s\S]{0,80}appearanceLink\(\)\.href/);
-  assert.match(main, /stored\.set\('blot-avatar:saved-look', appearanceLink\(\)\.search\)/);
-  // A link (location.search) or the saved look is read once, as the page opens.
-  assert.match(main, /const initialQuery = location\.search \|\| stored\.get\('blot-avatar:saved-look'\)/);
-  assert.match(main, /if \(isJac\(\) && shared\.on\) jacOn = shared\.on;/);
-  assert.match(main, /if \(isJac\(\) && shared\.antennas\) \{\n\s+const \[l, r\] = ANTENNA_POSES\[shared\.antennas\];\n\s+bot\.live\.rig\.setAntennas\(deg\(l\), deg\(r\)\);/);
+test('his panel keeps the pose or mood held through a change of body: "out", then his face on the heart, links "out" and reopens with it', () => {
+  const base = 'https://example.test/blot-avatar/';
+  const head = { id: 'jacrispy', kind: 'body' }, full = { id: 'jacrispy-full', kind: 'body' };
+  // What the copy link and Save Look write (shareLink of the panel as a link keeps it), and what reopening reads back.
+  const link = (pick, panel) => S.shareLink(base, pick, '#F4F2EC', '#F4F2EC', 'idle', 'glossy', S.panelLook(panel));
+  const reopen = (url) => S.panelOf(S.readShare(new URL(url).search, ['idle']));
+  let p = S.jacrispyPanel(S.JACRISPY_PANEL, { pose: 'out' });
+  p = S.jacrispyPanel(p, { on: 'heart' });
+  assert.deepEqual(p, { on: 'heart', mood: null, pose: 'out' }, 'his face on the heart, still holding "out"');
+  const url = new URL(link(head, p));
+  assert.equal(url.searchParams.get('antennas'), 'out');
+  assert.equal(url.searchParams.get('on'), 'heart');
+  assert.deepEqual(reopen(url.href), p, 'reopened: on the heart, "out" held');
+  // The saved look is the same link's query.
+  assert.deepEqual(S.panelOf(S.readShare(url.search, ['idle'])), p);
+  // A mood, then his whole body, then his face on Percy and back to his own head: the mood stays.
+  let q = S.jacrispyPanel(S.JACRISPY_PANEL, { mood: 'sad' });
+  for (const pick of [{ body: true }, { on: 'percy' }, { body: true }]) q = S.jacrispyPanel(q, pick);
+  assert.deepEqual(q, { on: null, mood: 'sad', pose: null });
+  // A pose and a mood replace each other: each holds his antennas.
+  assert.deepEqual(S.jacrispyPanel(q, { pose: 'droop' }), { on: null, mood: null, pose: 'droop' });
+  assert.deepEqual(S.jacrispyPanel(S.jacrispyPanel(q, { pose: 'droop' }), { mood: 'happy' }), { on: null, mood: 'happy', pose: null });
+  // The F9 cases that passed: head, whole body, face on the heart, each pose, and an old link without the keys.
+  for (const [pick, on] of [[head, null], [full, null], [head, 'heart']]) for (const pose of [null, 'out', 'cross']) {
+    const r = { on, mood: null, pose };
+    assert.deepEqual(reopen(link(pick, r)), r, `${pick.id} ${on} ${pose}`);
+  }
+  assert.deepEqual(reopen(`${base}?avatar=jacrispy&material=glossy`), S.JACRISPY_PANEL, 'an old link: his own head, nothing held');
 });
 
 test('the caption under the stage buttons keeps its line when empty, so a mood\'s name moves nothing', async () => {

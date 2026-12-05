@@ -18,7 +18,8 @@ import { colorPicker, contrast } from './picker';
 import PROMPT from './prompt.md';
 import portraitSheet from './portraits.json';
 import {
-  JACRISPY_FACE_ON, JACRISPY_PICKS, TURNED_AWAY, dragTurn, holdTurn, isJacrispyPick, jacrispyInk, jacrispyWear, stageTurns,
+  JACRISPY_FACE_ON, JACRISPY_PANEL, JACRISPY_PICKS, TURNED_AWAY, dragTurn, holdTurn, isJacrispyPick, jacrispyInk, jacrispyPanel, jacrispyWear, panelLook, panelOf, stageTurns,
+  type JacrispyPanel,
   AGENTS, designBrief, percyPaint, stageFit, studioBodyFrame, freeId, isAgent, parseImport, percyPartPreview, eyePreview, readColour, readMaterial, readShare, repairBrief, reviveYours, shareLink, stillSvg, type Agent,
 } from './studio';
 
@@ -242,9 +243,7 @@ const pg = {
 };
 /** Is jacrispy (head or whole) the one picked? And which body his face is on, if another (the jacrispy panel). */
 const isJac = (key = pg.key): boolean => { const e = entry(key); return e.kind === 'body' && isJacrispyPick(e.id); };
-let jacOn: string | null = null;
-/** The last of his moods or antenna poses played from his panel, for the code beside the stage. */
-let jacLast: { mood?: string; pose?: string } | null = null;
+let jac: JacrispyPanel = JACRISPY_PANEL;
 /** How far he is turned round and held (the panel's "turn away", or a drag on the stage); null facing front. */
 let jacYaw: number | null = null;
 const initialQuery = location.search || stored.get('blot-avatar:saved-look') || '';
@@ -283,7 +282,7 @@ function currentRecipe() {
     ...(tintExtra ? { tintExtra: true, extraColour: wardrobe.extraColour } : {}) };
 }
 function outfit() {
-  if (isJac()) return jacrispyWear(entry(pg.key).id === 'jacrispy-full', jacOn);
+  if (isJac()) return jacrispyWear(entry(pg.key).id === 'jacrispy-full', jac.on);
   const shape = entry(pg.key).shape;
   const recipe = currentRecipe();
   if (recipe && recipe.shape === shape) return dotAvatar(recipe);
@@ -348,7 +347,7 @@ let chosenTexture = !!shared.material || !!readMaterial(stored.get(MATERIAL_KEY)
   else if (preset === PERCY_PRESET || !chosenTexture) pg.material = entry(pg.key).finish ?? 'glossy';
   pg.material = materialFor(bodyOf(entry(pg.key).shape), pg.material);
   // A link to him (or a saved look) may put his face on another body; his antennas' pose is held once he is mounted.
-  if (isJac() && shared.on) jacOn = shared.on;
+  if (isJac()) jac = panelOf(shared);
   if (location.search) history.replaceState(history.state, '', location.pathname + location.hash);
 }
 
@@ -550,7 +549,7 @@ const jacPicks = [...document.querySelectorAll<HTMLButtonElement>('[data-jac-pic
 const jacSync: (() => void)[] = [];
 function jacSynced(): void {
   const on = isJac() ? entry(pg.key).id : null;
-  for (const b of jacPicks) b.setAttribute('aria-pressed', String(b.dataset.jacPick === on && !jacOn));
+  for (const b of jacPicks) b.setAttribute('aria-pressed', String(b.dataset.jacPick === on && !jac.on));
   for (const s of jacSync) s();
 }
 /** Him on the stage, if he is not there: his head, or his whole body when `full` (unset: whichever he is now). */
@@ -559,38 +558,40 @@ function jacrispyOnStage(full?: boolean): void {
   if (pg.key !== want) { preset = ''; select(want); }
 }
 for (const b of jacPicks) b.addEventListener('click', () => {
-  jacOn = null;
+  jac = jacrispyPanel(jac, { body: true });
   jacrispyOnStage(b.dataset.jacPick === 'jacrispy-full');
   changed();
   jacSynced();
 });
-jacSync.push(chips($('[data-jacrispy-moods]'), JACRISPY_MOOD_NAMES, () => (isJac() && jacLast?.mood) || null, (v) => {
+jacSync.push(chips($('[data-jacrispy-moods]'), JACRISPY_MOOD_NAMES, () => (isJac() && jac.mood) || null, (v) => {
   jacrispyOnStage();
   jacrispyMood(bot.live.rig, v as (typeof JACRISPY_MOOD_NAMES)[number]);
   bot.live.motion();
-  jacLast = { mood: v! };
+  jac = jacrispyPanel(jac, { mood: v! });
+  jacSynced();
   writeCode();
   said(`${v}`);
 }));
-jacSync.push(chips($('[data-jacrispy-poses]'), Object.keys(ANTENNA_POSES), () => (isJac() && jacLast?.pose) || null, (v) => {
+jacSync.push(chips($('[data-jacrispy-poses]'), Object.keys(ANTENNA_POSES), () => (isJac() && jac.pose) || null, (v) => {
   jacrispyOnStage();
   const [l, r] = ANTENNA_POSES[v!];
   bot.live.rig.setAntennas(deg(l), deg(r), 400);
   bot.live.motion();
-  jacLast = { pose: v! };
+  jac = jacrispyPanel(jac, { pose: v! });
+  jacSynced();
   writeCode();
 }));
 const TURNS = ['turn away', 'face front'] as const;
 /** Turn him to `yaw` and hold him there, or face him front (null); his own head comes back if his face was on another body. */
 function jacTurn(yaw: number | null): void {
-  if (jacOn) { jacOn = null; changed(); }
+  if (jac.on) { jac = jacrispyPanel(jac, { body: true }); changed(); }
   jacrispyOnStage();
   jacYaw = yaw;
   holdTurn(bot.live.rig, yaw);
   bot.live.motion();
   jacSynced();
 }
-jacSync.push(chips($('[data-jacrispy-turn]'), TURNS, () => (isJac() && !jacOn ? (jacYaw === null ? 'face front' : jacYaw === TURNED_AWAY ? 'turn away' : null) : null),
+jacSync.push(chips($('[data-jacrispy-turn]'), TURNS, () => (isJac() && !jac.on ? (jacYaw === null ? 'face front' : jacYaw === TURNED_AWAY ? 'turn away' : null) : null),
   (v) => jacTurn(v === 'turn away' ? TURNED_AWAY : null)));
 // A drag across the stage turns him round, as far as his back each way, and he stays where he is let go. (His
 // head and whole body only: every other body follows the pointer, as it always has.) A drag is not a poke.
@@ -615,10 +616,10 @@ jacSync.push(chips($('[data-jacrispy-turn]'), TURNS, () => (isJac() && !jacOn ? 
   stage.addEventListener('pointercancel', end);
   stage.addEventListener('click', (e) => { if (dragged) { dragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
 }
-jacSync.push(chips($('[data-jacrispy-on]'), [null, ...JACRISPY_FACE_ON], () => (isJac() ? jacOn : null), (v) => {
+jacSync.push(chips($('[data-jacrispy-on]'), [null, ...JACRISPY_FACE_ON], () => (isJac() ? jac.on : null), (v) => {
   if (!isJac() || entry(pg.key).id !== 'jacrispy') { preset = ''; select('body:jacrispy'); }
-  jacOn = v;
-  jacLast = null;
+  // (His antennas stay as they are held on the new body, so the mood or pose that holds them stays picked.)
+  jac = jacrispyPanel(jac, { on: v });
   changed();
   jacSynced();
 }, (v) => v ?? 'his own head'));
@@ -626,11 +627,10 @@ jacSync.push(chips($('[data-jacrispy-on]'), [null, ...JACRISPY_FACE_ON], () => (
 backdrop.addEventListener('input', () => { if (isJac()) changed(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (isJac()) changed(); });
 // His antennas held in the pose a link (or a saved look) names.
-if (isJac() && shared.antennas) {
-  const [l, r] = ANTENNA_POSES[shared.antennas];
+if (isJac() && jac.pose) {
+  const [l, r] = ANTENNA_POSES[jac.pose];
   bot.live.rig.setAntennas(deg(l), deg(r));
   bot.live.motion();
-  jacLast = { pose: shared.antennas };
   writeCode();
 }
 jacSynced();
@@ -909,7 +909,7 @@ function select(key: string, freshWearer = false): void {
     paintThumb(previous, outgoing.own, outgoing.finish ?? 'glossy');
   }
   pg.key = key;
-  if (!isJac(key)) { jacOn = null; jacLast = null; }
+  if (!isJac(key)) jac = JACRISPY_PANEL;
   pg.material = materialFor(bodyOf(entry(key).shape), pg.material);
   if (presetShape(preset) !== entry(key).shape) preset = '';
   syncWardrobe();
@@ -1244,8 +1244,7 @@ doButton('code').addEventListener('click', async () => {
 doButton('json').addEventListener('click', () => { const e = entry(pg.key); if (e.definition) void copy(json(e.definition), 'no clipboard here: use export instead.'); });
 function appearanceLink() {
   const e = entry(pg.key);
-  const jac = isJac() ? { on: jacOn, antennas: jacLast?.pose ?? null } : undefined;
-  const url = new URL(shareLink(location.href.split(/[?#]/)[0], e, pg.color, e.own, pg.activity, pg.material, jac));
+  const url = new URL(shareLink(location.href.split(/[?#]/)[0], e, pg.color, e.own, pg.activity, pg.material, isJac() ? panelLook(jac) : undefined));
   for (const [key,v] of Object.entries(wardrobe)) url.searchParams.set(key,v);
   if (e.finish) url.searchParams.set('color', pg.color);
   if (pg.eyes && studioEyeFill() === pg.eyes) url.searchParams.set('eyeFill', pg.eyes);
@@ -1433,19 +1432,19 @@ function writeCode(): void {
   const shapeOption = e.kind === 'body' ? `shape: '${e.id}'` : e.kind === 'gallery' ? `shape: galleryAvatar('${e.id}').definition` : 'shape';
   const styled = outfit().body?.dotStyle;
   const recipe = currentRecipe();
-  const jac = isJac(), jacInk = jac ? jacrispyInk(pg.color, stagePage()) : null;
-  const initial = jac && jacOn ? `shape: '${jacOn}', body: jacrispyFace(bodyOf('${jacOn}'))`
+  const him = isJac(), jacInk = him ? jacrispyInk(pg.color, stagePage()) : null, jacOn = him ? jac.on : null;
+  const initial = him && jacOn ? `shape: '${jacOn}', body: jacrispyFace(bodyOf('${jacOn}'))`
     : recipe ? `...dotAvatar(${JSON.stringify(recipe)})` : styled ? `...avatarParts(${shapeOption.replace(/^shape: /,'')}, ${JSON.stringify(wardrobe)})` : shapeOption;
   const o: string[] = [initial, `size: ${Number((stageSize).toFixed(3))}`];
   const paint = pg.key === percyEntry.key && percyPaint(pg.color);
   if (paint) o.push(`paint: ${JSON.stringify(paint)}`);
   // (His own white, glass and parts come with his shape; another shell brings its paint, as jacrispyPaint gives it.)
-  const ownJac = jac && !jacOn && jacInk!.color === JACRISPY_COLOUR && stagePage().toUpperCase() === '#FFFFFF';
+  const ownJac = him && !jacOn && jacInk!.color === JACRISPY_COLOUR && stagePage().toUpperCase() === '#FFFFFF';
   // (jacrispyPaint(colour, page) gives these three for a shell; written out here, as mount takes them.)
-  if (jac && !ownJac) o.push(`color: '${jacInk!.color}'`, `eyeFill: '${studioEyeFill()}'`, `paint: ${JSON.stringify(jacInk!.paint)}`);
-  else if (!jac && pg.color !== (recipe?.colour ?? DEFAULT_COLOUR)) o.push(`color: '${pg.color}'`);
+  if (him && !ownJac) o.push(`color: '${jacInk!.color}'`, `eyeFill: '${studioEyeFill()}'`, `paint: ${JSON.stringify(jacInk!.paint)}`);
+  else if (!him && pg.color !== (recipe?.colour ?? DEFAULT_COLOUR)) o.push(`color: '${pg.color}'`);
   const eyeFill = studioEyeFill();
-  if (eyeFill && !(jac && !ownJac) && (pg.eyes === eyeFill || pg.key === percyEntry.key)) o.push(`eyeFill: '${eyeFill}'`);
+  if (eyeFill && !(him && !ownJac) && (pg.eyes === eyeFill || pg.key === percyEntry.key)) o.push(`eyeFill: '${eyeFill}'`);
   if (pg.face !== 'neutral') o.push(`face: '${pg.face}'`);
   if (pg.activity !== 'idle') o.push(`activity: '${pg.activity}'`);
   if (BUSY.has(pg.activity) && pg.form) o.push(`form: '${pg.form}'`);
@@ -1463,8 +1462,8 @@ function writeCode(): void {
   else if (dotClip && !recipe) o.push('clips: DOT_CLIPS');
   const lines: string[] = [];
   for (let i = 0; i < o.length; i += 3) lines.push(`  ${o.slice(i, i + 3).join(', ')},`);
-  let text = `import { ${dotClip && !recipe ? 'DOT_CLIPS, ' : ''}${recipe ? 'dotAvatar, ' : styled ? 'avatarParts, ' : ''}${jac && jacOn ? 'bodyOf, ' : ''}${e.kind === 'gallery' ? 'galleryAvatar, mount' : 'mount'} } from '@blot/avatar';\n`;
-  const jacNames = [jac && jacOn && 'jacrispyFace', jac && jacLast?.mood && 'jacrispyMood'].filter(Boolean);
+  let text = `import { ${dotClip && !recipe ? 'DOT_CLIPS, ' : ''}${recipe ? 'dotAvatar, ' : styled ? 'avatarParts, ' : ''}${him && jacOn ? 'bodyOf, ' : ''}${e.kind === 'gallery' ? 'galleryAvatar, mount' : 'mount'} } from '@blot/avatar';\n`;
+  const jacNames = [him && jacOn && 'jacrispyFace', him && jac.mood && 'jacrispyMood'].filter(Boolean);
   if (jacNames.length) text += `import { ${jacNames.join(', ')} } from '@blot/avatar/jacrispy';\n`;
   if (pg.last?.here) text += `import { cue, eyes, head, toward, wave } from '@blot/avatar/moves';\n\n${waggleSource}\n`;
   // One of yours is its definition, written out.
@@ -1479,10 +1478,10 @@ function writeCode(): void {
       ? `\nbot.poke('${m.name}');\n`
       : `\nbot.play('${m.name}'${cue.length ? `, { ${cue.join(', ')} }` : ''});\n`;
   }
-  if (jac && jacLast?.mood) text += `\njacrispyMood(bot.live.rig, '${jacLast.mood}');\n`;
-  else if (jac && jacLast?.pose) {
-    const [l, r] = ANTENNA_POSES[jacLast.pose];
-    text += `\n// his antennas, ${jacLast.pose}: degrees outward, the viewer's left and right\nbot.live.rig.setAntennas(${l} * Math.PI / 180, ${r} * Math.PI / 180, 400);\n`;
+  if (him && jac.mood) text += `\njacrispyMood(bot.live.rig, '${jac.mood}');\n`;
+  if (him && jac.pose) {
+    const [l, r] = ANTENNA_POSES[jac.pose];
+    text += `\n// his antennas, ${jac.pose}: degrees outward, the viewer's left and right\nbot.live.rig.setAntennas(${l} * Math.PI / 180, ${r} * Math.PI / 180, 400);\n`;
   }
   $('[data-code]').textContent = text;
 }
