@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const want = Object.fromEntries(readFileSync(join(here, 'frames.sha256'), 'utf8').trim().split(/\r?\n/).map((l) => l.trim().split(/\s+/).reverse()));
 const dir = mkdtempSync(join(tmpdir(), 'avatar-golden-'));
-const paths = join(dir, 'paths.json'), state = join(dir, 'state.txt');
+const paths = join(dir, 'paths.json'), state = join(dir, 'state.txt'), jacrispy = join(dir, 'jacrispy.json');
 
 const hash = (file) => new Promise((resolve, reject) => {
   const h = createHash('sha256');
@@ -25,9 +25,10 @@ const hash = (file) => new Promise((resolve, reject) => {
 
 let failed = false;
 try {
-  const r = spawnSync(process.execPath, ['--import', 'tsx', join(here, 'frames.mjs'), join(here, '..', 'src', 'engine', 'index.ts'), paths, state], { stdio: 'inherit' });
+  const r = spawnSync(process.execPath, ['--import', 'tsx', join(here, 'frames.mjs'), join(here, '..', 'src', 'engine', 'index.ts'), paths, state, jacrispy], { stdio: 'inherit' });
   if (r.status !== 0) throw new Error(`frames.mjs exited ${r.status ?? r.signal}`);
-  for (const [name, file] of [['paths', paths], ['state', state]]) {
+  // (jacrispy's frames, added 4 December 2026, are hashed on a line of their own: the two above did not change.)
+  for (const [name, file] of [['paths', paths], ['state', state], ['jacrispy', jacrispy]]) {
     const got = await hash(file);
     const ok = got === want[name];
     if (!ok) failed = true;

@@ -1,0 +1,126 @@
+// jacrispy, mounted: mount() and createLive() draw him in his own body, colour, glass and moves when given only his
+// shape, and anything given explicitly still wins. Run with: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+// A stand-in page: frames that run when pumped, a reduced-motion setting, an on-screen observer the test
+// reports to, and just enough DOM for one host element.
+let frames = [], ids = 0;
+globalThis.requestAnimationFrame = (fn) => { frames.push({ id: ++ids, fn }); return ids; };
+globalThis.cancelAnimationFrame = (id) => { frames = frames.filter((f) => f.id !== id); };
+const setting = { matches: false, on: [], addEventListener(type, fn) { if (type === 'change') this.on.push(fn); } };
+globalThis.matchMedia = () => setting;
+const prefer = (reduced) => { setting.matches = reduced; for (const fn of setting.on) fn(); };
+let report = null;
+globalThis.IntersectionObserver = class { constructor(cb) { report = cb; } observe() {} unobserve() {} };
+const see = (el, on) => report([{ target: el, isIntersecting: on }]);
+const pump = (now) => { const due = frames; frames = []; for (const f of due) f.fn(now); };
+
+class El {
+  constructor(tag, ns) { this.tag = tag; this.ns = ns; this.style = {}; this.attrs = new Map(); this.children = []; this.parent = null; this.on = new Map(); this.ownerDocument = page; }
+  setAttribute(k, v) { this.attrs.set(k, String(v)); }
+  getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
+  removeAttribute(k) { this.attrs.delete(k); }
+  appendChild(c) { c.parent = this; this.children.push(c); return c; }
+  insertBefore(c, ref) { c.remove(); c.parent = this; const i = this.children.indexOf(ref); if (i < 0) this.children.push(c); else this.children.splice(i, 0, c); return c; }
+  remove() { if (this.parent) { this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null; } }
+  addEventListener(type, fn) { if (!this.on.has(type)) this.on.set(type, new Set()); this.on.get(type).add(fn); }
+  removeEventListener(type, fn) { this.on.get(type)?.delete(fn); }
+  fire(type, e = {}) { for (const fn of [...(this.on.get(type) ?? [])]) fn(e); }
+  listeners() { let n = 0; for (const s of this.on.values()) n += s.size; return n; }
+  getBoundingClientRect() { return { left: 0, top: 0, width: 72, height: 72 }; }
+}
+const page = { hidden: false, on: {}, addEventListener(type, fn) { this.on[type] = fn; }, createElementNS: (ns, tag) => new El(tag, ns) };
+globalThis.document = page;
+page.documentElement = { addEventListener() {} };
+globalThis.window = { innerWidth: 1280, innerHeight: 800, addEventListener() {} };
+globalThis.getComputedStyle = (el) => ({ position: el.style.position || 'static' });
+
+
+const { mount } = await import('./mount.ts');
+const { createLive } = await import('./live.ts');
+const { JACRISPY, JACRISPY_FULL, JACRISPY_CLIPS, JACRISPY_COLOUR, JACRISPY_EYE, JACRISPY_MOOD_NAMES, JACRISPY_MOODS, jacrispyPaint } = await import('./jacrispy.ts');
+
+/** The body path and the two eye paths. */
+const paths = (host) => host.children[0].children.filter((c) => c.tag === 'path');
+/** Every layer drawn (antennas, frames, the bar, the camera, the platform), by id, with its fill. */
+const layers = (host) => host.children[0].children.filter((c) => c.tag === 'g').flatMap((g) => g.children).filter((p) => p.dataset?.layer).map((p) => [p.dataset.layer, p.style.fill, p.getAttribute('d')]);
+// (Layer paths keep their id in dataset, as a browser's do.)
+Object.defineProperty(El.prototype, 'dataset', { get() { return (this._data ??= {}); } });
+
+test('mount with only his shape: his body, white shell, smoked glass, black parts and his moves', () => {
+  for (const shape of ['jacrispy', 'jacrispy-full']) {
+    const host = new El('div');
+    const m = mount(host, { shape, size: 96 });
+    const [body, l, r] = paths(host);
+    assert.equal(body.getAttribute('d'), m.live.first.body);
+    assert.equal(body.style.fill, JACRISPY_COLOUR, `${shape}: his shell`);
+    assert.deepEqual([l.style.fill, r.style.fill], [JACRISPY_EYE, JACRISPY_EYE], `${shape}: his glass`);
+    const drawn = layers(host);
+    for (const id of ['antenna-left', 'antenna-right', 'rim-left', 'rim-right', 'bridge', 'camera']) {
+      const layer = drawn.find(([k]) => k === id);
+      assert.ok(layer && /^M/.test(layer[2]), `${shape}: ${id} drawn`);
+      assert.equal(layer[1], id === 'camera' ? '#2E3238' : '#111111', `${shape}: ${id} in his paint`);
+    }
+    if (shape === 'jacrispy-full') assert.ok(drawn.some(([k]) => k === 'neck'), 'the platform');
+    for (const mood of JACRISPY_MOOD_NAMES) assert.equal(m.play(JACRISPY_MOODS[mood].cue), true, `${shape}: ${mood}'s move is known`);
+    assert.equal(m.live.rig.state.body.id, shape);
+    m.destroy();
+  }
+});
+
+test('given explicitly, a colour, eye colour, paint and clips win over his own', () => {
+  const host = new El('div');
+  const shell = jacrispyPaint('#FFD25A', '#141418');
+  const wave = { lane: 'cue', ms: 300, apply(o, p) { o.antL += p.u * (1 - p.u); } };
+  const m = mount(host, { shape: 'jacrispy', size: 96, color: shell.colour, eyeFill: 'red', paint: shell.paint, clips: { wave, cheer: wave } });
+  const [body, l] = paths(host);
+  assert.equal(body.style.fill, '#FFD25A');
+  assert.equal(l.style.fill, 'red');
+  assert.equal(layers(host).find(([k]) => k === 'antenna-left')[1], shell.paint.antenna, 'steel antennas for a dark page');
+  assert.ok(m.play('wave'), 'a clip of the caller\'s');
+  assert.ok(m.play('yes'), 'and his own still');
+  m.destroy();
+  // With no colour given, the eyes are still his glass, on any shell.
+  const h2 = new El('div');
+  const m2 = mount(h2, { shape: 'jacrispy', size: 48, color: '#9FD3FF' });
+  assert.deepEqual(paths(h2).map((p) => p.style.fill), ['#9FD3FF', JACRISPY_EYE, JACRISPY_EYE]);
+  m2.destroy();
+});
+
+test('changed to him from another shape, he morphs in and knows his moves; changed back, the body is the other', () => {
+  const host = new El('div');
+  const m = mount(host, { shape: 'heart', size: 72 });
+  assert.equal(m.play('cheer'), false, 'a heart has no cheer');
+  m.update({ shape: 'jacrispy' });
+  assert.ok(m.live.rig.state.morph, 'a morph');
+  assert.equal(m.live.rig.state.body, JACRISPY);
+  assert.equal(m.play('cheer'), true, 'his moves are known now');
+  assert.equal(paths(host)[0].style.fill, JACRISPY_COLOUR, 'and he is in his colour');
+  m.update({ shape: 'jacrispy-full' });
+  assert.equal(m.live.rig.state.body, JACRISPY_FULL);
+  m.destroy();
+});
+
+test('createLive draws him in node with his body and clips, and every frame it hands out has his layers', () => {
+  const live = createLive({ shape: 'jacrispy', size: 96 });
+  assert.ok(live.first.layers.some((l) => l.id === 'antenna-left'));
+  assert.ok(live.play('slump'));
+  for (let t = 0; t < 1200; t += 16) live.rig.step(16);
+  assert.ok(live.rig.state.antennas, 'his antennas are in its state');
+  const own = createLive({ shape: 'jacrispy', size: 96, clips: JACRISPY_CLIPS, body: JACRISPY });
+  assert.ok(own.play('cheer'), 'passed by hand, as before, it still works');
+});
+
+test('under reduced motion he is still drawn whole, his still pose held, and no move plays', () => {
+  prefer(true);
+  const host = new El('div');
+  const m = mount(host, { shape: 'jacrispy', size: 96 });
+  const before = paths(host).map((p) => p.getAttribute('d'));
+  assert.ok(layers(host).some(([k]) => k === 'antenna-left'), 'antennas drawn');
+  m.play('cheer');
+  pump(16); pump(600);
+  assert.deepEqual(paths(host).map((p) => p.getAttribute('d')), before, 'nothing moved');
+  m.destroy();
+  prefer(false);
+});

@@ -1,14 +1,16 @@
 // Golden frames: drive the rig through every behaviour, frame by frame, and write every drawn path.
-//   node --import tsx frames.mjs <engine index module (file path)> <out.json> [<state-out>]
+//   node --import tsx frames.mjs <engine index module (file path)> <out.json> [<state-out>] [<jacrispy-out.json>]
 // The same script runs against the engine before and after a change; the two files must be identical.
 // The paths are rounded to 0.01 by toPath, so a tiny drift in a number seldom shows in them. The optional
 // state file is the bitwise check: per frame, every number the rig's change test reads (Rig.mark), at full
 // precision (String(n)), plus still, resting and what step() returned. It reads only Rig.state.
-// golden/check.mjs runs this and compares both hashes with golden/frames.sha256.
+// golden/check.mjs runs this and compares both hashes with golden/frames.sha256. Given a fourth file, it also writes
+// jacrispy's frames there (added 4 December 2026; layers and all, since his antennas and lenses are layers), after
+// everything above, so the first two files are what they always were.
 import { closeSync, openSync, writeFileSync, writeSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const [modPath, out, stateOut] = process.argv.slice(2);
+const [modPath, out, stateOut, jacOut] = process.argv.slice(2);
 const E = await import(pathToFileURL(modPath).href);
 const { Rig, BODIES, drawAvatar } = E;
 
@@ -98,3 +100,39 @@ for (const b of bodies) {
 writeFileSync(out, JSON.stringify(record));
 if (stateFd !== null) closeSync(stateFd);
 console.log(`${Object.keys(record).length} runs, ${frames} frames -> ${out}`);
+
+// jacrispy: his head and his whole body (bodyFor finds both; his moves come with his body), each antenna pose,
+// moods, activities, pokes and changes of shape, and his face on the heart. Every layer is written too.
+if (jacOut) {
+  const { bodyFor, deg } = E;
+  const head = bodyFor('jacrispy'), full = bodyFor('jacrispy-full');
+  const jac = {};
+  let jacFrames = 0;
+  const row = (rig, body, size) => {
+    const d = drawAvatar(rig.state.body ?? body, 'gray', rig.state, size);
+    return `${d.body}|${d.eyes[0]}|${d.eyes[1]}|${(d.layers ?? []).map((l) => `${l.id}:${l.fill}:${l.front ? 1 : 0}:${l.d}`).join(';')}|${(d.effects ?? []).map((e) => `${e.layer}:${e.role}:${e.opacity}:${e.d}`).join(';')}`;
+  };
+  const runJ = (name, body, opts, script, ms, size = 96) => {
+    const rig = new Rig({ body, ...opts });
+    const rows = [];
+    for (let t = 0; t <= ms; t += 16) { script(rig, t); rig.step(16); rows.push(row(rig, body, size)); jacFrames++; }
+    jac[`${name}:${body.id}`] = rows;
+  };
+  const POSES = { rest: [0, 0], up: [-8, -8], wide: [30, 30], out: [80, 80], droop: [115, 128], left: [32, -20], right: [-20, 32], cross: [-18, -18] };
+  const MOODS = [['happy', [30, 12], 0, 'cheer'], ['sad', [115, 128], 2200, 'slump'], ['curious', [13, -5], 0, 'glance'], ['yes', [24, 13], 0, 'yes'], ['confused', [10, 7], 0, 'puzzle']];
+  for (const body of [head, full]) {
+    runJ('idle', body, { seed: 3 }, () => {}, 6000);
+    runJ('idle-small', body, { seed: 9 }, () => {}, 2000, 24);
+    runJ('turns', body, { seed: 5, idle: false, blinks: false }, (r, t) => { at(t, 0, () => r.look(1, 0)); at(t, 800, () => r.look(-1, 0.3)); at(t, 1600, () => r.poke('spin')); }, 3200);
+    for (const [pose, [l, r]] of Object.entries(POSES)) runJ(`pose-${pose}`, body, { seed: 1, idle: false, blinks: false }, (rig, t) => { at(t, 0, () => rig.setAntennas(deg(l), deg(r))); at(t, 640, () => rig.look(0.6, 0)); }, 1400);
+    for (const [mood, [l, r], ms, cue] of MOODS) runJ(`mood-${mood}`, body, { seed: 2 }, (rig, t) => { at(t, 160, () => { rig.setAntennas(deg(l), deg(r), ms); rig.play(cue); }); }, 9400);
+    for (const a of ['thinking', 'working', 'waiting', 'speaking', 'sleeping']) runJ(`act-${a}`, body, { seed: 6 }, (rig, t) => { at(t, 160, () => rig.setActivity(a)); at(t, 3600, () => rig.setActivity('idle')); }, 5000);
+    for (const k of ['spin', 'nod', 'hop']) runJ(`poke-${k}`, body, { seed: 2 }, (rig, t) => { at(t, 160, () => rig.poke(k)); }, 1400);
+  }
+  runJ('morph', head, { seed: 4 }, (r, t) => { at(t, 160, () => r.setBody(BODIES.heart)); at(t, 1400, () => r.setBody(head)); at(t, 2600, () => r.setBody(full)); }, 3800);
+  // His face on the heart (jacrispyFace is in his body's module, beside the engine index).
+  const { jacrispyFace } = await import(new URL('bodies/jacrispy.ts', pathToFileURL(modPath)).href);
+  runJ('face', jacrispyFace(BODIES.heart), { seed: 7 }, (r, t) => { at(t, 160, () => r.play('cheer')); }, 3200);
+  writeFileSync(jacOut, JSON.stringify(jac));
+  console.log(`jacrispy: ${Object.keys(jac).length} runs, ${jacFrames} frames -> ${jacOut}`);
+}
