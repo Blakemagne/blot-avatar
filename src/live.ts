@@ -91,7 +91,10 @@ export interface Live {
   want(p: LiveProps): void;
   /** Start drawing into `out` while `host` is on screen. Returns the way to stop. */
   attach(host: Element, out: (d: Drawing) => void): () => void;
-  /** Reduced motion was turned on or off: draw the still picture, or carry on. */
+  /**
+   * Reduced motion was turned on or off: draw the still picture, or carry on. Call it too after telling the rig
+   * something a still picture shows (its antennas held, say), so that under reduced motion it is drawn again.
+   */
   motion(): void;
   /** Follow the pointer from now on (the pointer listeners are once per page). */
   follow(on: boolean | undefined): void;
@@ -278,8 +281,10 @@ export function createLive(p: LiveProps): Live {
       const draw = () => {
         const w = want;
         // (The colour passed to the engine is not used: the paths are painted by whoever draws them.)
-        // With reduced motion the rig is not stepped, and whatever it was in the middle of is not shown.
-        out(drawAvatar(w.body, 'gray', reducedMotion() ? w.calm : rig.state, w.size, w.coat));
+        // With reduced motion the rig is not stepped, and whatever it was in the middle of is not shown: the still
+        // picture, with the antennas where they are held (a pose, a mood's, a sleeper's droop), no clip swinging them.
+        const still = reducedMotion() ? (w.body.antennas ? { ...w.calm, antennas: rig.stillAntennas() } : w.calm) : null;
+        out(drawAvatar(w.body, 'gray', still ?? rig.state, w.size, w.coat));
       };
       let tickingRig = rig;
       let last = 0, moves = -1, layout = -1, cx = 0, cy = 0, measured = -Infinity;
@@ -338,7 +343,8 @@ export function createLive(p: LiveProps): Live {
       const unseen = onSeen(el, (on) => { seen = on; wake(); });
       return () => { unseen(); seen = false; wake(); live = null; };
     },
-    // The first picture, and again whenever reduced motion is turned on (the still picture) or off (it carries on).
+    // The first picture, and again whenever reduced motion is turned on (the still picture) or off (it carries on),
+    // or the rig was told something directly (its antennas held, say) that a still picture shows.
     motion() { live?.draw(); live?.wake(); },
     follow(on) { if (on) watchPointer(); },
     // A new shape: the body morphs into it (the eyes shrink to dots, the new body lands with a tilt and blinks).

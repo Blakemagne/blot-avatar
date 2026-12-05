@@ -766,6 +766,25 @@ export class Rig {
     if (!this.glide) this.held = [left, right];
   }
 
+  /**
+   * The antennas for a still picture (reduced motion, when nothing is stepped): where they are held, or where a
+   * slow move is taking them, moved by what it is doing (a sleeper's droop, one up while thinking), with no sway,
+   * swing or clip. Only a body with antennas draws them.
+   */
+  stillAntennas(): [left: number, right: number] {
+    return this.antennaAim(this.glide ? this.glide.to : this.held);
+  }
+
+  /** Where the antennas aim from where they are `held`: moved by what it is doing. */
+  private antennaAim(held: readonly [number, number]): [number, number] {
+    let l = held[0], r = held[1];
+    const act = this.activity;
+    if (act === 'thinking') { l += this.side < 0 ? ANT_THINK : -ANT_THINK / 3; r += this.side > 0 ? ANT_THINK : -ANT_THINK / 3; }
+    else if (act === 'working') { l += ANT_WORK; r += ANT_WORK; }
+    else if (act === 'sleeping') { l += ANT_SLEEP; r += ANT_SLEEP; }
+    return [l, r];
+  }
+
   /** Freeze everything where it is; pause(false) carries on from there. */
   pause(on = true): void { this.paused = on; }
 
@@ -1160,7 +1179,7 @@ export class Rig {
    * body that has them, so no other body's frames change.
    */
   private antennas(dtMs: number, voice: number): void {
-    const s = this.state, o = this.o, act = this.activity, dt = dtMs / 1000;
+    const s = this.state, o = this.o, dt = dtMs / 1000;
     const g = this.glide;
     if (g) {
       g.at += dtMs;
@@ -1168,10 +1187,7 @@ export class Rig {
       this.held = [g.from[0] + (g.to[0] - g.from[0]) * k, g.from[1] + (g.to[1] - g.from[1]) * k];
       if (g.at >= g.ms) { this.held = [g.to[0], g.to[1]]; this.glide = null; }
     }
-    let l = this.held[0], r = this.held[1];
-    if (act === 'thinking') { l += this.side < 0 ? ANT_THINK : -ANT_THINK / 3; r += this.side > 0 ? ANT_THINK : -ANT_THINK / 3; }
-    else if (act === 'working') { l += ANT_WORK; r += ANT_WORK; }
-    else if (act === 'sleeping') { l += ANT_SLEEP; r += ANT_SLEEP; }
+    const [l, r] = this.antennaAim(this.held);
     // (The first frame with antennas puts them where they are sent, still: a body that arrives with them does not swing in.)
     if (!s.antennas) { this.antL.set(l); this.antR.set(r); } else { this.antL.aim(l); this.antR.aim(r); }
     this.antL.step(dt); this.antR.step(dt);

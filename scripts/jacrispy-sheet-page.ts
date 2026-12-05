@@ -116,8 +116,13 @@ const SHEETS: Record<string, () => Row[]> = {
   })),
   reduced: () => [
     { title: 'S29 reduced motion: no move plays, his held pose shows', cells: [
-      { id: 'S29', label: 'sad, held', reduced: true, act: (m) => { jacrispyMood(m.live.rig, 'sad'); }, ms: 3000 },
+      { id: 'S29', label: 'calm', reduced: true, ms: 3000 },
+      { id: 'S29', label: 'sad, held', reduced: true, act: (m) => { jacrispyMood(m.live.rig, 'sad'); m.play('slump'); }, ms: 3000 },
+      { id: 'S29', label: 'lost, held', reduced: true, act: (m) => { jacrispyMood(m.live.rig, 'lost'); }, ms: 3000 },
+      { id: 'S29', label: 'head, asleep', reduced: true, o: { activity: 'sleeping' }, ms: 3000 },
       { id: 'S29', label: 'whole, asleep', reduced: true, o: { shape: 'jacrispy-full', activity: 'sleeping' }, ms: 3000 },
+      ...Object.entries(ANTENNA_POSES).filter(([name]) => name !== 'rest').map(([name, [l, r]]) => ({
+        id: 'S29', label: `${name}, held`, reduced: true, act: (m: Mounted) => { m.live.rig.setAntennas(deg(l), deg(r), 400); }, ms: 3000 } as Cell)),
     ] },
   ],
 };
@@ -146,6 +151,8 @@ async function draw(cell: Cell, into: HTMLElement): Promise<Record<string, unkno
   // (It is attached once it is seen, which the page's observer says in a microtask: then its frames come.)
   await wait(0);
   cell.act?.(m);
+  // (Under reduced motion nothing ticks: what the act told the rig is drawn when it is asked to draw again.)
+  if (cell.reduced) m.live.motion();
   if (!cell.reduced) pump(cell.ms ?? 600);
   const coat = await until(() => coatShown(slot), 4000);
   if (!cell.reduced) m.live.rig.pause(true);

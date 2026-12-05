@@ -39,7 +39,8 @@ globalThis.getComputedStyle = (el) => ({ position: el.style.position || 'static'
 
 const { mount } = await import('./mount.ts');
 const { createLive } = await import('./live.ts');
-const { JACRISPY_HEAD, JACRISPY_FULL, JACRISPY_CLIPS, JACRISPY_COLOUR, JACRISPY_EYE, JACRISPY_MOOD_NAMES, JACRISPY_MOODS, jacrispyPaint } = await import('./jacrispy.ts');
+const { ANTENNA_POSES, JACRISPY_HEAD, JACRISPY_FULL, JACRISPY_CLIPS, JACRISPY_COLOUR, JACRISPY_EYE, JACRISPY_MOOD_NAMES, JACRISPY_MOODS, jacrispyMood, jacrispyPaint } = await import('./jacrispy.ts');
+const { FACES, deg, drawAvatar } = await import('./index.ts');
 
 /** The body path and the two eye paths. */
 const paths = (host) => host.children[0].children.filter((c) => c.tag === 'path');
@@ -123,4 +124,59 @@ test('under reduced motion he is still drawn whole, his still pose held, and no 
   assert.deepEqual(paths(host).map((p) => p.getAttribute('d')), before, 'nothing moved');
   m.destroy();
   prefer(false);
+});
+
+// ---- Reduced motion keeps the pose he holds: what each antenna path should be, drawn by the engine from his still
+// picture (facing front) with the antennas at the angles held.
+const antennaPaths = (host) => layers(host).filter(([k]) => k.startsWith('antenna')).map(([k, , d]) => [k, d]);
+const heldPaths = (body, l, r, size = 96) => drawAvatar(body, 'gray', { pose: { yaw: 0, pitch: 0, roll: 0 }, eye: { x: 0, y: 0 }, lid: 1, face: FACES.neutral, antennas: [deg(l), deg(r)] }, size)
+  .layers.filter((x) => x.id.startsWith('antenna')).map((x) => [x.id, x.d]);
+
+test('under reduced motion each antenna pose picked is drawn held, at once, and no clip moves it', () => {
+  prefer(true);
+  try {
+    for (const [name, [l, r]] of Object.entries(ANTENNA_POSES)) {
+      const host = new El('div');
+      const m = mount(host, { shape: 'jacrispy', size: 96 });
+      see(host, true);
+      m.live.rig.setAntennas(deg(l), deg(r), 400);
+      m.live.motion();
+      assert.deepEqual(antennaPaths(host), heldPaths(JACRISPY_HEAD, l, r), `${name}: held at ${l}, ${r}`);
+      if (l || r) assert.notDeepEqual(antennaPaths(host), heldPaths(JACRISPY_HEAD, 0, 0), `${name}: not at rest`);
+      m.play('cheer'); pump(16); pump(600); m.live.motion();
+      assert.deepEqual(antennaPaths(host), heldPaths(JACRISPY_HEAD, l, r), `${name}: no clip swings them`);
+      m.destroy();
+    }
+  } finally { prefer(false); }
+});
+
+test('under reduced motion his sad mood shows its held antennas (115, 128), not his calm ones', () => {
+  prefer(true);
+  try {
+    const host = new El('div');
+    const m = mount(host, { shape: 'jacrispy', size: 96 });
+    see(host, true);
+    const [l, r] = JACRISPY_MOODS.sad.antennas;
+    assert.deepEqual([l, r], [115, 128]);
+    jacrispyMood(m.live.rig, 'sad');
+    m.live.motion();
+    pump(16); pump(3000);
+    assert.deepEqual(antennaPaths(host), heldPaths(JACRISPY_HEAD, l, r), 'sad, held');
+    m.destroy();
+  } finally { prefer(false); }
+});
+
+test('under reduced motion, asleep, his head and his whole body hang their antennas down (110 degrees), as moving', () => {
+  prefer(true);
+  try {
+    for (const [shape, body] of [['jacrispy', JACRISPY_HEAD], ['jacrispy-full', JACRISPY_FULL]]) {
+      const host = new El('div');
+      const m = mount(host, { shape, size: 96, activity: 'sleeping' });
+      see(host, true);
+      m.live.motion();
+      assert.deepEqual(antennaPaths(host), heldPaths(body, 110, 110), `${shape}: asleep, drooped`);
+      assert.notDeepEqual(antennaPaths(host), heldPaths(body, 0, 0), `${shape}: not upright`);
+      m.destroy();
+    }
+  } finally { prefer(false); }
 });

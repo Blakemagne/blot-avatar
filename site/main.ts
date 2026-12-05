@@ -562,6 +562,7 @@ for (const b of jacPicks) b.addEventListener('click', () => {
 jacSync.push(chips($('[data-jacrispy-moods]'), JACRISPY_MOOD_NAMES, () => (isJac() && jacLast?.mood) || null, (v) => {
   jacrispyOnStage();
   jacrispyMood(bot.live.rig, v as (typeof JACRISPY_MOOD_NAMES)[number]);
+  bot.live.motion();
   jacLast = { mood: v! };
   writeCode();
   said(`${v}`);
@@ -570,6 +571,7 @@ jacSync.push(chips($('[data-jacrispy-poses]'), Object.keys(ANTENNA_POSES), () =>
   jacrispyOnStage();
   const [l, r] = ANTENNA_POSES[v!];
   bot.live.rig.setAntennas(deg(l), deg(r), 400);
+  bot.live.motion();
   jacLast = { pose: v! };
   writeCode();
 }));
