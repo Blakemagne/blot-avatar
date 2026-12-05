@@ -530,3 +530,57 @@ test('his antennas are behind his head and inside the svg mount draws him in, at
   }
   assert.ok(furthest > OVERDRAW * 1.4, `his head needs the room: its antennas reach ${furthest.toFixed(2)}`);
 });
+// ---- A body's moves go with it: what a rig knows does not depend on what it wore before
+
+test('a rig changed into a body knows what one made on it knows; leaving it, its moves go, the rig\'s own and its options\' stay', () => {
+  const { JACRISPY_CLIPS: M } = J;
+  // Two bodies with their own "wave", each a different move, and one with a move of its own besides.
+  const A = { ...BODIES.heart, id: 'a', clips: { wave: M.cheer } };
+  const B = { ...BODIES.blob, id: 'b', clips: { wave: M.no, bmove: M.yes } };
+  const MINE = { mine: M.perk, wave: M.laugh };
+  const opts = { seed: 3, idle: false, blinks: false };
+  /** The pose, step by step, while it plays `name` after settling: what the move does on this rig. */
+  const played = (rig, name) => {
+    settle(rig, 3000);
+    assert.ok(rig.play(name), `it knows ${name}`);
+    const out = [];
+    const round = (k, v) => (k === 'body' || k === 'morph' ? undefined : typeof v === 'number' ? Math.round(v * 1e6) : v);
+    for (let t = 0; t < 1500; t += 32) { rig.step(32); out.push(JSON.stringify(rig.state, round)); }
+    assert.ok(new Set(out).size > 3, `${name} moves it`);
+    return out.join('\n');
+  };
+  const made = (body, o = {}) => new Rig({ ...opts, ...o, body });
+  const changed = (path, o = {}) => { const rig = new Rig({ ...opts, ...o, body: path[0] }); for (const b of path.slice(1)) { rig.setBody(b); settle(rig, 1500); } return rig; };
+
+  // Made on B, or changed from A into B: B's wave, and B's own move.
+  assert.equal(played(changed([A, B]), 'wave'), played(made(B), 'wave'), 'A to B plays B\'s wave');
+  assert.notEqual(played(made(A), 'wave'), played(made(B), 'wave'), 'the two waves differ');
+  assert.equal(played(changed([A, B]), 'bmove'), played(made(B), 'bmove'));
+  // A to B to A: A's wave again, and B's own move is gone.
+  const aba = changed([A, B, A]);
+  assert.equal(aba.play('bmove'), false, 'B\'s move left with B');
+  assert.equal(played(changed([A, B, A]), 'wave'), played(made(A), 'wave'), 'A\'s wave again');
+  // The rig's own moves and the options' stay through it all, and the options' win a clash of names.
+  for (const rig of [changed([A, B, A], { clips: MINE }), changed([B, A], { clips: MINE })]) {
+    for (const name of ['nod', 'spin', 'hop', 'mine']) assert.ok(rig.play(name), name);
+  }
+  assert.equal(played(changed([A, B], { clips: MINE }), 'wave'), played(made(A, { clips: MINE }), 'wave'), 'the options\' wave, on any body');
+  // A heart after jacrispy: none of his moves, the heart's and the rig's own as a heart made fresh.
+  const heart = changed([JACRISPY_HEAD, BODIES.heart]);
+  for (const name of Object.keys(M)) assert.equal(heart.play(name), Object.hasOwn(E.CLIPS, name), `the heart after him: ${name}`);
+  assert.equal(played(changed([JACRISPY_HEAD, BODIES.heart]), 'nod'), played(made(BODIES.heart), 'nod'));
+  // Back to him: his moves again.
+  const back = changed([JACRISPY_HEAD, BODIES.heart, JACRISPY_HEAD]);
+  for (const name of Object.keys(M)) assert.ok(back.play(name), `him again: ${name}`);
+});
+
+test('a move of his playing when he changes into a heart plays to its end, and nothing breaks', () => {
+  const rig = new Rig({ seed: 2, idle: false, blinks: false, body: JACRISPY_HEAD });
+  settle(rig, 500);
+  assert.ok(rig.play('cheer'));
+  rig.poke('spin'); rig.poke('nod');
+  rig.setBody(BODIES.heart);
+  for (let t = 0; t < 6000; t += 16) { rig.step(16); assert.doesNotMatch(JSON.stringify(rig.state.pose), /NaN|null/); }
+  assert.ok(rig.still || !rig.resting, 'settled');
+  assert.equal(rig.play('cheer'), false);
+});

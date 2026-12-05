@@ -316,12 +316,14 @@ export class Rig {
   /** The face it was given (what it wears when idle), the face it is easing to, and where that easing started. */
   private given = 'neutral'; private worn: Face = FACES.neutral; private faceFrom: Face = { ...FACES.neutral }; private faceAt = FACE_MS;
   /** The clips it knows (CLIPS and any extra), its pokes in the order a plain poke() plays them, and its cues. */
-  private clips: Readonly<Record<string, Clip>>; private pokes: readonly string[]; private cueNames: readonly string[];
+  private clips: Readonly<Record<string, Clip>> = CLIPS; private pokes: readonly string[] = POKES; private cueNames: readonly string[] = [];
+  /** The extra clips it was made with (RigOptions.clips): known whatever body it wears. */
+  private readonly extraClips: Readonly<Record<string, Clip>> | undefined;
   /** The poke that is playing, the ones waiting, and which a plain poke() plays next. */
   private poking: Playing | null = null;
   private queued: string[] = []; private nextPoke = 0; private spinDir = 1;
   /** The cues that are playing, by cueNames. */
-  private cueing: (Playing | null)[];
+  private cueing: (Playing | null)[] = [];
   /** A change of shape under way, and its eyes going to dots. */
   private change: { at: number; dir: number; pushed: number } | null = null; private dotting: Playing | null = null;
   private settleDir = 1; private bodies = 0;
@@ -391,16 +393,8 @@ export class Rig {
     this.blinkIn = this.between(1200, 4500);
     this.driftIn = this.between(1800, 4500);
     if (opts.body) this.state.body = opts.body;
-    // (A body's own moves, Body.clips, are known as the extra ones are; the extra ones win on a clash of names.)
-    const extra = opts.body?.clips ? { ...opts.body.clips, ...opts.clips } : opts.clips;
-    if (extra) checkClips(extra);
-    const clips: Readonly<Record<string, Clip>> = extra ? { ...CLIPS, ...extra } : CLIPS;
-    this.clips = clips;
-    // (The rig's own first, then the extra ones in their own order: an object would list a name like "2" before all others.)
-    const names = extra ? [...Object.keys(CLIPS), ...Object.keys(extra)] : Object.keys(CLIPS);
-    this.pokes = extra ? names.filter((k) => clips[k].lane === 'poke') : POKES;
-    this.cueNames = names.filter((k) => clips[k].lane === 'cue');
-    this.cueing = this.cueNames.map(() => null);
+    this.extraClips = opts.clips;
+    this.useClips(opts.body);
     const r = this;
     this.view = {
       get yaw() { return r.yaw.x; },
@@ -656,16 +650,32 @@ export class Rig {
     return false;
   }
 
-  /** Know a body's own moves (Body.clips) from now on, besides the ones it knows; a name it knows keeps its move. */
-  private learn(more: Readonly<Record<string, Clip>>): void {
-    const fresh = Object.keys(more).filter((k) => !Object.hasOwn(this.clips, k));
-    if (!fresh.length) return;
-    const add = Object.fromEntries(fresh.map((k) => [k, more[k]]));
-    checkClips(add);
-    this.clips = { ...this.clips, ...add };
-    const pokes = fresh.filter((k) => add[k].lane === 'poke'), cues = fresh.filter((k) => add[k].lane === 'cue');
-    if (pokes.length) this.pokes = [...this.pokes, ...pokes];
-    if (cues.length) { this.cueNames = [...this.cueNames, ...cues]; this.cueing.push(...cues.map(() => null)); }
+  /**
+   * Know the moves for wearing `body`: the rig's own (CLIPS), the body's own (Body.clips), and the extra ones it was
+   * made with (RigOptions.clips), which win on a clash of names, then the body's. The same whether it was made on
+   * the body or changed into it, whatever it wore before: a body's moves go with it. A cue playing that the new
+   * set does not have (or has as another move) plays to its end; a poke waiting that it does not have is dropped.
+   */
+  private useClips(body: Body | undefined): void {
+    const extra = body?.clips ? { ...body.clips, ...this.extraClips } : this.extraClips;
+    if (extra) checkClips(extra);
+    const clips: Readonly<Record<string, Clip>> = extra ? { ...CLIPS, ...extra } : CLIPS;
+    // (The rig's own first, then the extra ones in their own order: an object would list a name like "2" before all others.)
+    const names = extra ? [...Object.keys(CLIPS), ...Object.keys(extra)] : Object.keys(CLIPS);
+    const was = this.cueNames.map((n, i) => [n, this.cueing[i]] as const), extraPlaying = this.cueing.slice(this.cueNames.length);
+    this.clips = clips;
+    this.pokes = extra ? names.filter((k) => clips[k].lane === 'poke') : POKES;
+    this.cueNames = names.filter((k) => clips[k].lane === 'cue');
+    const kept = new Set<Playing>();
+    const cueing = this.cueNames.map((n) => {
+      const p = was.find(([m, q]) => m === n && q?.clip === clips[n])?.[1] ?? null;
+      if (p) kept.add(p);
+      return p;
+    });
+    const finishing = [...was.map(([, p]) => p), ...extraPlaying].filter((p): p is Playing => !!p && !kept.has(p));
+    this.cueing = [...cueing, ...finishing];
+    this.queued = this.queued.filter((k) => Object.hasOwn(clips, k) && clips[k].lane === 'poke');
+    this.nextPoke %= this.pokes.length;
   }
 
   /**
@@ -675,7 +685,7 @@ export class Rig {
   setBody(body: Body): void {
     this.visiting = null;
     if (body === this.state.body) return;
-    if (body.clips) this.learn(body.clips);
+    this.useClips(body);
     // A wardrobe edit on settled geometry keeps its pose and any landing already in flight.
     if ((body.dotStyle || this.state.body?.dotStyle) && body.pieces === this.state.body?.pieces && !this.state.morph) {
       this.state.body = body;
