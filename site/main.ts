@@ -316,9 +316,10 @@ const avatarOptions = (): MountOptions => ({
   form: BUSY.has(pg.activity) ? pg.form : null, progress: pg.progress, follow: pg.follow, mark: pg.mark, ultra: pg.ultra, personality: pg.feel, accent: ACCENT, material: pg.material,
 });
 
-// A link's query picks the avatar, its colour and what it is doing, once, as the page opens; then it is cleared,
-// so a reload starts afresh. A definition in it is checked like an import and added to yours (under another id
-// when one of yours already has its id, so a link never takes the place of one of yours).
+// A link's query picks the avatar, its colour and what it is doing, once, as the page opens; then the address is
+// kept up with the stage (keepAddress), so a reload shows what is on it. A definition in it is checked like an
+// import and added to yours (under another id when one of yours already has its id, so a link never takes the place
+// of one of yours).
 const shared = readShare(initialQuery, ACTIVITIES);
 let chosenTexture = !!shared.material || !!readMaterial(stored.get(MATERIAL_KEY));
 {
@@ -349,7 +350,6 @@ let chosenTexture = !!shared.material || !!readMaterial(stored.get(MATERIAL_KEY)
   // A link to him (or a saved look) may put his face on another body; his mood and antennas' pose are held once he
   // is mounted.
   if (isJac()) jac = panelOf(shared);
-  if (location.search) history.replaceState(history.state, '', location.pathname + location.hash);
 }
 
 const stage = $('[data-stage]'), stageHost = $('[data-avatar="play"]'), ground = $('[data-ground]');
@@ -1266,6 +1266,17 @@ function appearanceLink() {
   url.hash = 'studio';
   return url;
 }
+/**
+ * The address keeps the look a link opened (?avatar=jacrispy&…), kept up with the stage as it changes, so a reload
+ * shows what is on the stage. (Opened without one, the address stays as it is, and a reload shows the saved look.)
+ */
+const keepsAddress = !!location.search;
+let addressReady = false;
+function keepAddress(): void {
+  if (!keepsAddress || !addressReady) return;
+  const search = appearanceLink().search;
+  if (search !== location.search) history.replaceState(history.state, '', location.pathname + search + location.hash);
+}
 doButton('link').addEventListener('click', () => {
   const url = appearanceLink().href;
   void copy(url,'copy this link: '+url);
@@ -1494,6 +1505,7 @@ function writeCode(): void {
     text += `\n// his antennas, ${jac.pose}: degrees outward, the viewer's left and right\nbot.live.rig.setAntennas(${l} * Math.PI / 180, ${r} * Math.PI / 180, 400);\n`;
   }
   $('[data-code]').textContent = text;
+  keepAddress();
 }
 
 // ---- Moves: one avatar, the studio's, and every move a row; the cues a page at a time.
@@ -1622,3 +1634,6 @@ paint();
 still();
 onMotion(still);
 if (shared.problem) said(calm(shared.problem), true);
+// From here on, a change to the stage keeps the address up with it (keepAddress).
+addressReady = true;
+keepAddress();
