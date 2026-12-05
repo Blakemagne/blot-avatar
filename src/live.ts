@@ -247,7 +247,15 @@ export function createLive(p: LiveProps): Live {
   // A resting avatar starts where the still stands; an awake avatar starts with its own neutral gaze.
   const build = (): Rig => new Rig({ seed: props.seed ?? 1, body: want.body, pose: props.rests ? stillState(props.shape, props.size).pose : undefined, rest: props.rests && idleOf(props), clips: props.clips, personality: props.personality });
   let rig = build();
-  const first = drawAvatar(want.body, 'gray', rig.state, want.size);
+  /**
+   * A drawing of `state` on `body`, carrying the body's own colour and eye colour when it has them (jacrispy's white
+   * and glass), 'gray' and its eye colour when not. (The paths are painted by whoever draws them; these say what in.)
+   */
+  const drawn = (body: Body, state: RigState, size: number, coat?: typeof COAT): Drawing => {
+    const d = drawAvatar(body, body.colour ?? 'gray', state, size, coat);
+    return body.eyeFill ? { ...d, eyeFill: body.eyeFill } : d;
+  };
+  const first = drawn(want.body, rig.state, want.size);
 
   /** Draw now, and make sure it is ticking if it has anything to do. Set while attached. */
   let live: { draw(): void; wake(): void } | null = null;
@@ -280,11 +288,10 @@ export function createLive(p: LiveProps): Live {
     attach(el, out) {
       const draw = () => {
         const w = want;
-        // (The colour passed to the engine is not used: the paths are painted by whoever draws them.)
         // With reduced motion the rig is not stepped, and whatever it was in the middle of is not shown: the still
         // picture, with the antennas where they are held (a pose, a mood's, a sleeper's droop), no clip swinging them.
         const still = reducedMotion() ? (w.body.antennas ? { ...w.calm, antennas: rig.stillAntennas() } : w.calm) : null;
-        out(drawAvatar(w.body, 'gray', still ?? rig.state, w.size, w.coat));
+        out(drawn(w.body, still ?? rig.state, w.size, w.coat));
       };
       let tickingRig = rig;
       let last = 0, moves = -1, layout = -1, cx = 0, cy = 0, measured = -Infinity;

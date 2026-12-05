@@ -257,7 +257,8 @@ export function mount(host: HTMLElement, o: MountOptions): Mounted {
       }
       if (changed('face')) live.face(opts.face);
       if (changed('activity', 'form', 'progress', 'rests', 'shape', 'body', 'size', 'mark', 'ultra', 'personality')) live.doing();
-      if (changed('color', 'fill', 'eyeFill', 'accent', 'body')) paint();
+      // (A new shape may bring colours of its own, as jacrispy does, or leave his: painted again either way.)
+      if (changed('color', 'fill', 'eyeFill', 'accent', 'shape', 'body')) paint();
       if (changed('paint')) {
         layered(latest);
         if (latest.coat?.surfaceDetails) coat?.draw(latest,opts.size,colour().fill,opts.paint);

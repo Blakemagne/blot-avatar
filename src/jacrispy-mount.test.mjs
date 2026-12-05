@@ -180,3 +180,47 @@ test('under reduced motion, asleep, his head and his whole body hang their anten
     }
   } finally { prefer(false); }
 });
+
+// ---- His colours through a change of shape alone, and on every frame createLive hands out
+
+const fills = (host) => paths(host).map((p) => p.style.fill);
+
+test('a change of shape alone repaints: a glossy heart to him and back, and his head to his whole body and back', () => {
+  const host = new El('div');
+  const m = mount(host, { shape: 'heart', size: 72, material: 'glossy' });
+  const heart = fills(host);
+  assert.notEqual(heart[0], JACRISPY_COLOUR);
+  m.update({ shape: 'jacrispy' });
+  assert.deepEqual(fills(host), [JACRISPY_COLOUR, JACRISPY_EYE, JACRISPY_EYE], 'his white and glass, the finish glossy both times');
+  m.update({ shape: 'heart' });
+  assert.deepEqual(fills(host), heart, 'the heart\'s colours again');
+  m.update({ shape: 'jacrispy' });
+  m.update({ shape: 'jacrispy-full' });
+  assert.deepEqual(fills(host), [JACRISPY_COLOUR, JACRISPY_EYE, JACRISPY_EYE], 'his whole body');
+  m.update({ shape: 'jacrispy' });
+  assert.deepEqual(fills(host), [JACRISPY_COLOUR, JACRISPY_EYE, JACRISPY_EYE], 'his head again');
+  m.destroy();
+  // A colour given stays through his head and whole body.
+  const h2 = new El('div');
+  const m2 = mount(h2, { shape: 'jacrispy', size: 72, color: '#9FD3FF', material: 'glossy' });
+  m2.update({ shape: 'jacrispy-full' });
+  assert.deepEqual(fills(h2), ['#9FD3FF', JACRISPY_EYE, JACRISPY_EYE]);
+  m2.update({ shape: 'heart' });
+  assert.equal(fills(h2)[0], '#9FD3FF', 'the colour given, on the heart');
+  m2.destroy();
+});
+
+test('createLive\'s first frame and every attached one carry his own colour and glass; a plain body\'s are as before', () => {
+  for (const [shape, fill, eyeFill] of [['jacrispy', JACRISPY_COLOUR, JACRISPY_EYE], ['jacrispy-full', JACRISPY_COLOUR, JACRISPY_EYE], ['heart', 'gray', '#FFFFFF'], ['blob', 'gray', '#FFFFFF']]) {
+    const live = createLive({ shape, size: 96 });
+    assert.deepEqual([live.first.fill, live.first.eyeFill], [fill, eyeFill], `${shape}: the first frame`);
+    const host = new El('div'), got = [];
+    const stop = live.attach(host, (d) => got.push(d));
+    see(host, true);
+    live.motion();
+    for (let t = 16; t < 400; t += 16) pump(t);
+    assert.ok(got.length > 2, `${shape}: frames drawn`);
+    for (const d of got) assert.deepEqual([d.fill, d.eyeFill], [fill, eyeFill], `${shape}: an attached frame`);
+    stop();
+  }
+});
