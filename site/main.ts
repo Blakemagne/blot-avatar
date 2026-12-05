@@ -18,7 +18,7 @@ import { colorPicker, contrast } from './picker';
 import PROMPT from './prompt.md';
 import portraitSheet from './portraits.json';
 import {
-  JACRISPY_FACE_ON, JACRISPY_PANEL, JACRISPY_PICKS, TURNED_AWAY, dragTurn, holdTurn, isJacrispyPick, jacrispyInk, jacrispyPanel, jacrispyWear, panelLook, panelOf, stageTurns,
+  JACRISPY_FACE_ON, JACRISPY_PANEL, JACRISPY_PICKS, TURNED_AWAY, dragTurn, holdTurn, isJacrispyPick, jacrispyInk, jacrispyPanel, jacrispyWear, panelLook, panelOf, stageTurns, turnChip,
   type JacrispyPanel,
   AGENTS, designBrief, exportFrame, percyPaint, stageFit, studioBodyFrame, freeId, isAgent, parseImport, percyPartPreview, eyePreview, readColour, readMaterial, readShare, repairBrief, reviveYours, shareLink, stillSvg, type Agent,
 } from './studio';
@@ -592,7 +592,7 @@ function jacTurn(yaw: number | null): void {
   bot.live.motion();
   jacSynced();
 }
-jacSync.push(chips($('[data-jacrispy-turn]'), TURNS, () => (isJac() && !jac.on ? (jacYaw === null ? 'face front' : jacYaw === TURNED_AWAY ? 'turn away' : null) : null),
+jacSync.push(chips($('[data-jacrispy-turn]'), TURNS, () => (isJac() ? turnChip(jacYaw, jac.on) : null),
   (v) => jacTurn(v === 'turn away' ? TURNED_AWAY : null)));
 // A drag across the stage turns him round, as far as his back each way, and he stays where he is let go. (His
 // head and whole body only: every other body follows the pointer, as it always has.) A drag is not a poke.

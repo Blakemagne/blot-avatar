@@ -442,6 +442,20 @@ test('a link to him keeps his mood: the full body, sad, reopens sad; anything el
   assert.equal(heart.searchParams.has('mood'), false);
 });
 
+test('the same held turn lights the same chip, whichever way he was dragged to his back', () => {
+  const width = 600;
+  const right = S.dragTurn(0, width, width), left = S.dragTurn(0, -width, width);
+  assert.equal(right, S.TURNED_AWAY);
+  assert.equal(left, -S.TURNED_AWAY);
+  assert.equal(S.turnChip(right), 'turn away', 'dragged right to his back');
+  assert.equal(S.turnChip(left), 'turn away', 'dragged left to his back');
+  assert.equal(S.turnChip(S.TURNED_AWAY), 'turn away', 'the button');
+  assert.equal(S.turnChip(null), 'face front');
+  assert.equal(S.turnChip(S.dragTurn(left, width / 2, width)), 'face front', 'dragged back to the front');
+  assert.equal(S.turnChip(S.dragTurn(0, width / 4, width)), null, 'part way round: neither');
+  assert.equal(S.turnChip(S.TURNED_AWAY, 'heart'), null, 'his face on another body: neither');
+});
+
 test('the caption under the stage buttons keeps its line when empty, so a mood\'s name moves nothing', async () => {
   const { readFileSync } = await import('node:fs');
   const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8');

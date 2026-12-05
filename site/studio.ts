@@ -440,6 +440,16 @@ export function holdTurn(rig: Rig, yaw: number | null): void {
   rig.rest(yaw === null ? null : { yaw, pitch: 0, roll: 0 });
 }
 /**
+ * The turn chip lit for a held turn: "turn away" for his back, reached either way round (a yaw of half a turn,
+ * left or right), "face front" facing front, and neither part way round or while his face is on another body.
+ */
+export function turnChip(yaw: number | null, on: string | null = null): 'turn away' | 'face front' | null {
+  if (on) return null;
+  if (yaw === null || Math.abs(yaw) < 1e-9) return 'face front';
+  return Math.abs(Math.abs(yaw) - TURNED_AWAY) < 1e-9 ? 'turn away' : null;
+}
+
+/**
  * His panel: the body his face is on (null: his own head or whole body), and the mood or the antenna pose picked
  * last (one at a time: each holds his antennas where it says). A link and a saved look keep all three.
  */
