@@ -791,6 +791,11 @@ export class Rig {
     return this.antennaAim(this.glide ? this.glide.to : this.held);
   }
 
+  /** The pose it was told to rest in and hold (rest(), or built resting), or null while it is not resting. */
+  get restPose(): Pose | null {
+    return this.home ? { yaw: this.home.yaw, pitch: this.home.pitch, roll: this.home.roll } : null;
+  }
+
   /** Where the antennas aim from where they are `held`: moved by what it is doing. */
   private antennaAim(held: readonly [number, number]): [number, number] {
     let l = held[0], r = held[1];

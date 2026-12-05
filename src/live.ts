@@ -289,8 +289,10 @@ export function createLive(p: LiveProps): Live {
       const draw = () => {
         const w = want;
         // With reduced motion the rig is not stepped, and whatever it was in the middle of is not shown: the still
-        // picture, with the antennas where they are held (a pose, a mood's, a sleeper's droop), no clip swinging them.
-        const still = reducedMotion() ? (w.body.antennas ? { ...w.calm, antennas: rig.stillAntennas() } : w.calm) : null;
+        // picture, turned to the pose it was told to rest in (a turn held, his back, say: there at once, not eased
+        // round), with the antennas where they are held (a pose, a mood's, a sleeper's droop), no clip swinging them.
+        const held = reducedMotion() ? rig.restPose : null, calm = held ? { ...w.calm, pose: held } : w.calm;
+        const still = reducedMotion() ? (w.body.antennas ? { ...calm, antennas: rig.stillAntennas() } : calm) : null;
         out(drawn(w.body, still ?? rig.state, w.size, w.coat));
       };
       let tickingRig = rig;

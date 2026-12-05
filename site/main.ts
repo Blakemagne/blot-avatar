@@ -446,6 +446,8 @@ function changed(resetPose = false): void {
   if (jacYaw !== null) {
     if (!turns) jacYaw = null;
     holdTurn(bot.live.rig, jacYaw);
+    // (Under reduced motion the still is drawn again, turned.)
+    bot.live.motion();
   }
   writeCode();
 }

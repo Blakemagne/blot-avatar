@@ -182,6 +182,37 @@ test('under reduced motion, asleep, his head and his whole body hang their anten
   } finally { prefer(false); }
 });
 
+test('under reduced motion, "turn away" shows his back at once, head and whole body, and "face front" his face again', () => {
+  prefer(true);
+  try {
+    for (const [shape, body] of [['jacrispy', JACRISPY_HEAD], ['jacrispy-full', JACRISPY_FULL]]) {
+      const host = new El('div');
+      const m = mount(host, { shape, size: 96 });
+      see(host, true);
+      const lensed = () => paths(host).slice(1).map((p) => /M/.test(p.getAttribute('d') ?? ''));
+      const rims = () => layers(host).filter(([k]) => k.startsWith('rim')).length;
+      assert.deepEqual(lensed(), [true, true], `${shape}: his lenses, facing front`);
+      // As the studio's "turn away" does it (holdTurn): rest turned to his back, then motion().
+      m.live.rig.rest({ yaw: Math.PI, pitch: 0, roll: 0 });
+      m.live.motion();
+      const back = drawAvatar(body, JACRISPY_COLOUR, { pose: { yaw: Math.PI, pitch: 0, roll: 0 }, eye: { x: 0, y: 0 }, lid: 1, face: FACES.neutral }, 96);
+      assert.equal(paths(host)[0].getAttribute('d'), back.body, `${shape}: his outline turned away`);
+      assert.deepEqual(lensed(), [false, false], `${shape}: turned away, no lens`);
+      assert.equal(rims(), 0, `${shape}: and no frame round one`);
+      assert.equal(antennaPaths(host).length, 2, `${shape}: his antennas still drawn`);
+      // A size change on the stage keeps the turn (the studio holds it again after an update).
+      m.update({ size: 120 });
+      m.live.rig.rest({ yaw: Math.PI, pitch: 0, roll: 0 });
+      m.live.motion();
+      assert.deepEqual(lensed(), [false, false], `${shape}: still his back at a new size`);
+      m.live.rig.rest(null);
+      m.live.motion();
+      assert.deepEqual(lensed(), [true, true], `${shape}: "face front", his lenses again`);
+      m.destroy();
+    }
+  } finally { prefer(false); }
+});
+
 // ---- Moving (not reduced), his antennas show beside his head when they droop: asleep with a droop held, asleep in
 // a drooped mood, and in those moods awake. What shows of an antenna is the area of its path the body's path does
 // not cover (both as mount wrote them), sampled on a half-pixel grid.

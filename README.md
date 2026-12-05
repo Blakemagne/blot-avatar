@@ -345,7 +345,7 @@ From `@blot/avatar/react`: `useLiveAvatar(props)` gives `{ host, paths, layers, 
 
 - There is one frame loop for the page (`ticker.ts`). Nothing else in the package calls `requestAnimationFrame`. Do not give an avatar its own.
 - An avatar is drawn only while it is on screen and the tab is showing.
-- Under reduced motion nothing ticks. An avatar shows its still picture, wearing what it is doing (a thinking face, shut eyes asleep) or the face it was given, with its mark if it has one; `poke`, `play` and `visit` do nothing.
+- Under reduced motion nothing ticks. An avatar shows its still picture, wearing what it is doing (a thinking face, shut eyes asleep) or the face it was given, with its mark if it has one, turned to the pose its rig was told to rest in (`rig.rest(pose)`, then `live.motion()`: jacrispy's back, say, at once); `poke`, `play` and `visit` do nothing.
 - An avatar at rest unsubscribes and costs nothing until something wakes it.
 - A powered avatar (ultracode) never rests: it is drawn on every frame while it is on screen and the tab shows, as a moving one is, because its bands, its float and its twinkles never stop. Under reduced motion it is a powered still, and ticks no more than any other.
 - One under 48 px (`SMALL`) is drawn at most 30 times a second.
