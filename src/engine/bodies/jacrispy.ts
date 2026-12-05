@@ -131,8 +131,19 @@ export function jacrispy(opts: FaceOptions = {}): Body {
   return body;
 }
 
-/** Jacrispy as he is: his head, his lenses, the bar and its camera, and his antennas. */
+/**
+ * Jacrispy as he is: his head, his lenses, the bar and its camera, and his antennas. This is the head his own
+ * package exported, and it draws as that package did at every pose: turned away, it shows his face drawn on the
+ * side turned to you, as every body without `showsBack` does.
+ */
 export const JACRISPY: Body = jacrispy();
+
+/**
+ * His head as `bodyFor('jacrispy')`, `bodyOf('jacrispy')` and `mount({ shape: 'jacrispy' })` draw it: JACRISPY
+ * with a back (`showsBack`), so turned away it shows his white back, as the robot has no lenses on the back of its
+ * head. From the front, and at every pose that faces the viewer, it draws exactly as JACRISPY does.
+ */
+export const JACRISPY_HEAD: Body = { ...JACRISPY, showsBack: true };
 
 /**
  * The whole robot, measured (mm, from the floor; see docs/jacrispy.md). His body is a round column 190 tall: 144
@@ -169,7 +180,7 @@ export function jacrispyFull(opts: FaceOptions = {}): Body {
   // The platform: a dark column 60 mm across, from inside the body's top up into the head (no wider than the head is deep, so it shows only between the two).
   const neckR = 30 * FULL_MM, neck: Piece = [[0, fy(BODY_TOP - 10), 0, neckR], [0, mid - (HEAD_TALL / 4) * FULL_MM, 0, neckR]];
   const body: Body = {
-    id: 'jacrispy-full', pieces: [head], eyes: face.eyes, decals: face.decals, stand: BASE,
+    id: 'jacrispy-full', pieces: [head], eyes: face.eyes, decals: face.decals, stand: BASE, showsBack: true,
     backDetails: [{ pieces: [neck], paint: 'neck' }],
     paint: { ...JACRISPY_PAINT, neck: '#1A1A1C' }, ...HIS,
   };
@@ -243,7 +254,7 @@ export const ANTENNA_POSES: Readonly<Record<string, readonly [number, number]>> 
 };
 
 /** True for a body of his own (head or whole), not his face on another. */
-export const isJacrispy = (b: Body | undefined): boolean => b === JACRISPY || b === JACRISPY_FULL || b?.id === 'jacrispy' || b?.id === 'jacrispy-full';
+export const isJacrispy = (b: Body | undefined): boolean => b === JACRISPY || b === JACRISPY_HEAD || b === JACRISPY_FULL || b?.id === 'jacrispy' || b?.id === 'jacrispy-full';
 
 /**
  * His finish. He is a robot: a white plastic shell. Every finish asked for (flat, glossy, short hair, long hair)

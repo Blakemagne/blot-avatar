@@ -24,7 +24,7 @@ jac.update({ activity: 'thinking' });                        // one antenna up, 
 | what | how |
 |---|---|
 | entry | `@blot/avatar/jacrispy` (also exported by `@blot/avatar` and `@blot/avatar/engine`; no DOM) |
-| by name | `bodyFor('jacrispy')`, `bodyOf('jacrispy')` (his head, `JACRISPY`); `'jacrispy-full'` (`JACRISPY_FULL`). Neither is in `BODIES`, as Percy is not. |
+| by name | `bodyFor('jacrispy')`, `bodyOf('jacrispy')` (his head, `JACRISPY_HEAD`: `JACRISPY` with a back, see below); `'jacrispy-full'` (`JACRISPY_FULL`). Neither is in `BODIES`, as Percy is not. |
 | mount, createLive, useLiveAvatar | `shape: 'jacrispy'` alone draws his body in his white (`JACRISPY_COLOUR`), his lenses in smoked glass (`JACRISPY_EYE`), his parts in `JACRISPY_PAINT`, and knows his moves (`JACRISPY_CLIPS`). Any of `body`, `color`, `eyeFill`, `paint` or `clips` you pass wins. `useLiveAvatar` returns `own: { colour, eyeFill }` to fill its paths with. |
 | his face on another body | `jacrispyFace(BODIES.heart)`: his lenses, bar, camera and antennas on any body (all of `BODIES`, and Percy) |
 | moods | `JACRISPY_MOODS`, `JACRISPY_MOOD_NAMES`, `jacrispyMood(rig, name)` |
@@ -32,6 +32,22 @@ jac.update({ activity: 'thinking' });                        // one antenna up, 
 | a new shell | `jacrispyPaint(colour, page?)`: `{ colour, eyeFill, paint }` or `null` |
 | finish | always glossy: `flat`, `glossy`, `short-hair` and `long-hair` are all shown glossy plastic (`materialFor`) |
 | hats | none: `avatarParts('jacrispy', { extra })` throws for every headwear, and for glasses and eyes |
+
+## His back
+
+A robot has no lenses on the back of its head, so his first-class bodies show their plain white back when they turn
+away. They ask for it with `showsBack: true`, a `Body` field added to the engine and off unless a body sets it: its
+eyes and decals are drawn on its front only. A body without it draws as it always has, its face projected on the side
+turned to the viewer.
+
+- `bodyFor('jacrispy')` and `bodyOf('jacrispy')` give `JACRISPY_HEAD`, which is `JACRISPY` with `showsBack: true`.
+  `mount`, `createLive` and `useLiveAvatar` with `shape: 'jacrispy'` use it, and `JACRISPY_FULL` sets it too.
+- The legacy exports `JACRISPY`, `jacrispy()` and `jacrispyFace()` do not set it. They draw byte for byte as the
+  previously shipped package drew them, at every yaw, front, side and back (`src/jacrispy-compat.test.mjs` checks
+  them against hashes of those renders in `golden/fixed-lens-shipped.json`).
+- So `bodyFor('jacrispy')` differs from `JACRISPY` at rear poses only, when he is turned away. At every pose facing
+  the viewer the two draw exactly the same paths (tested). Spread `{ ...JACRISPY, showsBack: true }` to give the
+  legacy head, or any body of your own, a back.
 
 ## Measurements
 

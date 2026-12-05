@@ -4,8 +4,9 @@
 //   const jac = mount(host, { shape: 'jacrispy', size: 96 });   // his body, colour, glass and moves, as given here
 //   jacrispyMood(jac.live.rig, 'happy');                          // a mood: his antennas held, and its move played
 //
-// bodyFor('jacrispy') and bodyOf('jacrispy') return his head (JACRISPY); 'jacrispy-full' returns the whole robot,
-// head on body (JACRISPY_FULL). Neither is in BODIES, which holds the dot-shape bodies. jacrispyFace() puts his
+// bodyFor('jacrispy') and bodyOf('jacrispy') return his head (JACRISPY_HEAD: JACRISPY with a back, so turned
+// away he shows his white back); 'jacrispy-full' returns the whole robot, head on body (JACRISPY_FULL), with a back
+// too. JACRISPY, jacrispy() and jacrispyFace() are his own package's, and draw as it did at every pose. Neither is in BODIES, which holds the dot-shape bodies. jacrispyFace() puts his
 // face on any other body. He wears no hats (avatarParts('jacrispy', { extra }) refuses each), and every finish is
 // shown glossy (he is plastic).
 //
@@ -17,7 +18,7 @@
 // THIRD_PARTY_NOTICES.md and docs/jacrispy.md.
 
 export {
-  ANTENNA_POSES, JACRISPY, JACRISPY_COLOUR, JACRISPY_EYE, JACRISPY_FULL, JACRISPY_LEAST, JACRISPY_MATERIAL, JACRISPY_PAINT, JACRISPY_PORTRAIT,
+  ANTENNA_POSES, JACRISPY, JACRISPY_COLOUR, JACRISPY_EYE, JACRISPY_FULL, JACRISPY_HEAD, JACRISPY_LEAST, JACRISPY_MATERIAL, JACRISPY_PAINT, JACRISPY_PORTRAIT,
   JACRISPY_STEEL, jacrispy, jacrispyFace, jacrispyFull, jacrispyPaint, jacrispyRefuses, isJacrispy, type FaceOptions,
 } from './engine/bodies/jacrispy';
 export {

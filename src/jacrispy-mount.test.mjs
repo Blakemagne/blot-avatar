@@ -39,7 +39,7 @@ globalThis.getComputedStyle = (el) => ({ position: el.style.position || 'static'
 
 const { mount } = await import('./mount.ts');
 const { createLive } = await import('./live.ts');
-const { JACRISPY, JACRISPY_FULL, JACRISPY_CLIPS, JACRISPY_COLOUR, JACRISPY_EYE, JACRISPY_MOOD_NAMES, JACRISPY_MOODS, jacrispyPaint } = await import('./jacrispy.ts');
+const { JACRISPY_HEAD, JACRISPY_FULL, JACRISPY_CLIPS, JACRISPY_COLOUR, JACRISPY_EYE, JACRISPY_MOOD_NAMES, JACRISPY_MOODS, jacrispyPaint } = await import('./jacrispy.ts');
 
 /** The body path and the two eye paths. */
 const paths = (host) => host.children[0].children.filter((c) => c.tag === 'path');
@@ -94,7 +94,7 @@ test('changed to him from another shape, he morphs in and knows his moves; chang
   assert.equal(m.play('cheer'), false, 'a heart has no cheer');
   m.update({ shape: 'jacrispy' });
   assert.ok(m.live.rig.state.morph, 'a morph');
-  assert.equal(m.live.rig.state.body, JACRISPY);
+  assert.equal(m.live.rig.state.body, JACRISPY_HEAD);
   assert.equal(m.play('cheer'), true, 'his moves are known now');
   assert.equal(paths(host)[0].style.fill, JACRISPY_COLOUR, 'and he is in his colour');
   m.update({ shape: 'jacrispy-full' });
@@ -108,7 +108,7 @@ test('createLive draws him in node with his body and clips, and every frame it h
   assert.ok(live.play('slump'));
   for (let t = 0; t < 1200; t += 16) live.rig.step(16);
   assert.ok(live.rig.state.antennas, 'his antennas are in its state');
-  const own = createLive({ shape: 'jacrispy', size: 96, clips: JACRISPY_CLIPS, body: JACRISPY });
+  const own = createLive({ shape: 'jacrispy', size: 96, clips: JACRISPY_CLIPS, body: JACRISPY_HEAD });
   assert.ok(own.play('cheer'), 'passed by hand, as before, it still works');
 });
 

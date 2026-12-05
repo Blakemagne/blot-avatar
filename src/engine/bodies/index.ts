@@ -16,7 +16,7 @@ import { square } from './square';
 import { star } from './star';
 import { teardrop } from './teardrop';
 import { percy } from './percy';
-import { JACRISPY, JACRISPY_FULL } from './jacrispy';
+import { JACRISPY_FULL, JACRISPY_HEAD } from './jacrispy';
 import { wedge } from './wedge';
 
 export const BODIES: Record<string, Body> = {
@@ -43,7 +43,7 @@ export const bodyId = (shape: string): string => (Object.hasOwn(SAME_BODY, shape
 /** The body for a shape id. Every id in BODIES and SAME_BODY (27 in all) has one, and so do percy, jacrispy and jacrispy-full; an unknown id has none. */
 export function bodyFor(shape: string): Body | undefined {
   if (shape === percy.id) return percy;
-  if (shape === JACRISPY.id) return JACRISPY;
+  if (shape === JACRISPY_HEAD.id) return JACRISPY_HEAD;
   if (shape === JACRISPY_FULL.id) return JACRISPY_FULL;
   const id = bodyId(shape);
   return Object.hasOwn(BODIES, id) ? BODIES[id] : undefined;

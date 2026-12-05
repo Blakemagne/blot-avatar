@@ -31,8 +31,8 @@ test('@blot/avatar/jacrispy loads no DOM module either, and the engine entry dra
     assert.ok(!inputs.includes(dom), dom);
   assert.ok(inputs.includes('src/engine/bodies/jacrispy.ts'));
   assert.equal(typeof document, 'undefined');
-  const { JACRISPY, JACRISPY_FULL, JACRISPY_COLOUR, Rig, bodyOf, drawAvatar, stillState, jacrispyMood } = await import('./core.ts');
-  for (const [shape, body] of [['jacrispy', JACRISPY], ['jacrispy-full', JACRISPY_FULL]]) {
+  const { JACRISPY_HEAD, JACRISPY_FULL, JACRISPY_COLOUR, Rig, bodyOf, drawAvatar, stillState, jacrispyMood } = await import('./core.ts');
+  for (const [shape, body] of [['jacrispy', JACRISPY_HEAD], ['jacrispy-full', JACRISPY_FULL]]) {
     assert.equal(bodyOf(shape), body);
     const d = drawAvatar(body, JACRISPY_COLOUR, stillState(shape, 128), 128);
     assert.ok(d.body.length > 100 && d.layers.some(l => l.id === 'antenna-left') && d.layers.some(l => l.id === 'camera'));

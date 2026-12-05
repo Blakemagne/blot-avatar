@@ -297,6 +297,7 @@ A body may also carry (all optional, and a body without them draws exactly as be
 - `eyes.fixed`: eyes that are fixed lenses, as a camera's are. They keep their shape whatever the face, never blink and do not slide to look.
 - `decals`: flat marks on the surface, such as a lens's rim. Each is lifted onto the body as an eye is, so it leans and goes round the edge as the body turns. One with `eye: 'left' | 'right'` sits behind that eye and moves with it; one with `eye: 'both'` sits halfway between the eyes, and with `span: true` reaches from one to the other (a bar between two lenses).
 - An antenna may have a `coil` (a spring wound round part of the stalk) and a `cap` at its tip.
+- `showsBack`: a body with a back. Its eyes and decals are drawn on its front only, so turned away it shows its plain back instead of its face projected on the side turned to the viewer (what a body without it draws, as it always has). jacrispy's first-class bodies (`bodyFor('jacrispy')`, `JACRISPY_FULL`) set it; the legacy `JACRISPY` does not.
 - `paint`: the colours of the antennas and decals, by key. A page may paint any key over (`mount(..., { paint: { antenna: '#111' } })`).
 
 Such a body's drawing has `layers`: paths to paint under the body (`front: false`) and over it, under the eyes.
@@ -508,6 +509,8 @@ import { mount, jacrispyMood } from '@blot/avatar';
 const jac = mount(host, { shape: 'jacrispy', size: 96, pokeable: true, label: 'jacrispy' }); // his colour, glass and moves come with him
 jacrispyMood(jac.live.rig, 'happy');
 ```
+
+Turned away he shows his plain back: `bodyFor('jacrispy')` (and `shape: 'jacrispy'`) gives `JACRISPY_HEAD`, which is `JACRISPY` with `showsBack: true`, a `Body` field that draws a body's eyes and decals on its front only. So `bodyFor('jacrispy')` differs from `JACRISPY` at rear poses only; facing the viewer the two draw the same. The legacy `JACRISPY`, `jacrispy()` and `jacrispyFace()` draw exactly as the previously shipped package did, at every yaw.
 
 Everything about him (the entry `@blot/avatar/jacrispy`, his measurements, the moods and the recordings they follow, the activities, paint and hats) is in [docs/jacrispy.md](docs/jacrispy.md). On the demo page: `?avatar=jacrispy`.
 

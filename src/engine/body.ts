@@ -65,8 +65,7 @@ export interface EyeSpec {
   open?: number;
   /**
    * Eyes that are fixed lenses, as a camera's are: they keep their shape whatever the face, never blink and do
-   * not slide to look. A body with them shows its mood with its pose and antennas instead. They are on its front
-   * (as frontOnly eyes are), and so are its decals: turned away, it shows its back, not its face.
+   * not slide to look. A body with them shows its mood with its pose and antennas instead.
    */
   fixed?: boolean;
 }
@@ -190,6 +189,13 @@ export interface Body {
    * Keep it round about the vertical axis, so a turn of the head over it reads as the whole turning.
    */
   stand?: Solid;
+  /**
+   * It has a back: its eyes and its decals are on its front only, so turned away it shows its back, not its face
+   * drawn on the side turned to the viewer (what a body without it does). Off unless set: jacrispy's first-class
+   * bodies set it (a robot has no lenses on the back of its head); his legacy JACRISPY, jacrispy() and
+   * jacrispyFace() do not, and draw as they always have.
+   */
+  showsBack?: boolean;
   /** The colour a renderer draws it in when it is given none ('#rrggbb'). */
   colour?: string;
   /** The colour a renderer draws its eyes in when it is given none: a lens's glass, whatever the body's colour. */

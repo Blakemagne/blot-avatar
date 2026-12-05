@@ -11,7 +11,7 @@ const {
   materialFor, start, stillState, DOT_EXTRAS,
 } = E;
 const J = await import('./jacrispy.ts');
-const { JACRISPY, JACRISPY_CLIPS, JACRISPY_FULL, JACRISPY_MOODS, JACRISPY_MOOD_NAMES, jacrispy, jacrispyFace, jacrispyFull, jacrispyMood, jacrispyPaint } = J;
+const { JACRISPY, JACRISPY_HEAD, JACRISPY_CLIPS, JACRISPY_FULL, JACRISPY_MOODS, JACRISPY_MOOD_NAMES, jacrispy, jacrispyFace, jacrispyFull, jacrispyMood, jacrispyPaint } = J;
 const { bodyShapes } = await import('./engine/draw.ts');
 const { paintedMaterial } = await import('./live.ts');
 const REGISTRY = await import('./engine/dot-renderer-registry.ts');
@@ -180,8 +180,10 @@ test('the antennas stay behind the head from every side', () => {
   }
 });
 
-test('turned away he shows his back: no lens, frame, bar or camera, only his antennas; a blob still shows its face', () => {
-  for (const body of [JACRISPY, JACRISPY_FULL]) {
+test('turned away, his first-class bodies show his back; the legacy head and every body without showsBack draw their face, as shipped', () => {
+  // Opted in (showsBack): bodyFor('jacrispy') and bodyFor('jacrispy-full'). No lens, frame, bar or camera on his back.
+  for (const body of [bodyFor('jacrispy'), bodyFor('jacrispy-full')]) {
+    assert.equal(body.showsBack, true, body.id);
     const front = drawAvatar(body, '#fff', still(0), 120);
     assert.ok(front.eyes.every((e) => e.length > 0) && front.layers.some((l) => l.id === 'camera'), `${body.id} from the front`);
     for (const yaw of [-180, -120, 120, 180]) {
@@ -190,8 +192,16 @@ test('turned away he shows his back: no lens, frame, bar or camera, only his ant
       assert.deepEqual(d.layers.map((l) => l.id).filter((id) => !id.startsWith('antenna') && id !== 'neck'), [], `${body.id} at ${yaw}: decals`);
     }
   }
-  // (Only fixed lenses keep to the front: the engine's other bodies have their face on the side turned to you.)
-  assert.ok(drawAvatar(BODIES.blob, '#FD690F', still(180), 120).eyes.every((e) => e.length > 0));
+  // Not opted in: the legacy exports (and a blob) draw the face on the side turned to the viewer at every yaw, as the
+  // shipped engine did (src/jacrispy-compat.test.mjs holds them to its bytes).
+  for (const body of [JACRISPY, jacrispy(), jacrispyFace(BODIES.heart), BODIES.blob]) {
+    assert.ok(!body.showsBack, body.id);
+    for (const yaw of [-180, 180]) {
+      const d = drawAvatar(body, '#fff', still(yaw), 120);
+      assert.ok(d.eyes.some((e) => e.length > 0), `${body.id} at ${yaw}: its lenses or eyes drawn, as shipped`);
+      if (body !== BODIES.blob) assert.ok(d.layers.some((l) => l.id === 'camera'), `${body.id} at ${yaw}: the camera drawn, as shipped`);
+    }
+  }
 });
 
 test('the antennas stay in the picture, held up as far as a pose holds them', () => {
@@ -209,12 +219,12 @@ test('the antennas stay in the picture, held up as far as a pose holds them', ()
 // ---- A first-class character: found by name, drawn by every entry ----
 
 test('bodyFor and bodyOf find his head and his whole body by name; neither is in BODIES', () => {
-  assert.equal(bodyFor('jacrispy'), JACRISPY);
-  assert.equal(bodyOf('jacrispy'), JACRISPY);
+  assert.equal(bodyFor('jacrispy'), JACRISPY_HEAD);
+  assert.equal(bodyOf('jacrispy'), JACRISPY_HEAD);
   assert.equal(bodyFor('jacrispy-full'), JACRISPY_FULL);
   assert.equal(bodyOf('jacrispy-full'), JACRISPY_FULL);
   assert.ok(!Object.hasOwn(BODIES, 'jacrispy') && !Object.hasOwn(BODIES, 'jacrispy-full'));
-  assert.ok(!Object.values(BODIES).includes(JACRISPY));
+  assert.ok(!Object.values(BODIES).includes(JACRISPY) && !Object.values(BODIES).includes(JACRISPY_HEAD));
   // His still picture: turned a little (his portrait pose) above the size where stills face front.
   assert.notEqual(stillState('jacrispy', 96).pose.yaw, 0);
   assert.equal(stillState('jacrispy', 20).pose.yaw, 0);
@@ -267,9 +277,14 @@ test('his head nods and leans over his body, and his body only turns with him', 
   assert.ok(hw(90) < 0.7 * hw(0), `head ${hw(90)} side on, ${hw(0)} from the front`);
 });
 
-test('the head alone draws as his own package drew it, and the whole body is a different picture', () => {
-  assert.equal(drawAvatar(jacrispy(), '#F4F2EC', still(20), 96).body, drawAvatar(JACRISPY, '#F4F2EC', still(20), 96).body);
-  assert.notEqual(drawAvatar(JACRISPY_FULL, '#F4F2EC', still(20), 96).body, drawAvatar(JACRISPY, '#F4F2EC', still(20), 96).body);
+test('his registry head draws exactly as the legacy JACRISPY at every pose facing the viewer, and differs only turned away', () => {
+  const all = (d) => JSON.stringify([d.body, d.eyes, d.layers.map((l) => [l.id, l.d, l.fill, l.front])]);
+  for (const yaw of [-75, -45, -18, 0, 20, 45, 75]) for (const [pitch, roll] of [[0, 0], [10, -4], [-8, 6]]) for (const size of [48, 96, 256]) {
+    assert.equal(all(drawAvatar(JACRISPY_HEAD, '#F4F2EC', still(yaw, pitch, roll), size)), all(drawAvatar(JACRISPY, '#F4F2EC', still(yaw, pitch, roll), size)), `yaw ${yaw} pitch ${pitch} roll ${roll} at ${size}`);
+  }
+  for (const yaw of [135, 180, 225]) assert.notEqual(all(drawAvatar(JACRISPY_HEAD, '#F4F2EC', still(yaw), 96)), all(drawAvatar(JACRISPY, '#F4F2EC', still(yaw), 96)), `turned away, ${yaw}`);
+  // The whole body is a different picture.
+  assert.notEqual(drawAvatar(JACRISPY_FULL, '#F4F2EC', still(20), 96).body, drawAvatar(JACRISPY_HEAD, '#F4F2EC', still(20), 96).body);
 });
 
 // ---- Morphs: the antennas grow out and are taken in ----

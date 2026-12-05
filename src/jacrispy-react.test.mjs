@@ -44,13 +44,13 @@ function renderer(hook) {
 const element = () => ({ style: {}, setAttribute() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 72, height: 72 }) });
 const tick = () => new Promise((done) => setTimeout(done, 5));
 
-const { JACRISPY, JACRISPY_COLOUR, JACRISPY_EYE, JACRISPY_FULL } = await import('./jacrispy.ts');
+const { JACRISPY_HEAD, JACRISPY_COLOUR, JACRISPY_EYE, JACRISPY_FULL } = await import('./jacrispy.ts');
 
 /** An element that keeps what is written into it: attributes, and children for a layer group. */
 const group = () => { const kids = []; return { style: {}, children: kids, ownerDocument: { createElementNS: () => { const p = { style: {}, dataset: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, remove() { kids.splice(kids.indexOf(p), 1); } }; return p; } }, appendChild(c) { kids.push(c); return c; }, get lastChild() { return kids[kids.length - 1]; } }; };
 
 test('useLiveAvatar with only his shape: his body and antennas on the first frame, his moves, and his own colours to fill with', () => {
-  for (const [shape, body] of [['jacrispy', JACRISPY], ['jacrispy-full', JACRISPY_FULL]]) {
+  for (const [shape, body] of [['jacrispy', JACRISPY_HEAD], ['jacrispy-full', JACRISPY_FULL]]) {
     const r = renderer(useLiveAvatar), a = r.render({ shape, size: 96 });
     assert.deepEqual(a.own, { colour: JACRISPY_COLOUR, eyeFill: JACRISPY_EYE });
     assert.ok(a.first.layers.some((l) => l.id === 'antenna-right'), 'his antennas on the first frame');
