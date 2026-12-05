@@ -176,6 +176,12 @@ export const ANT_SWAY = deg(5), ANT_SWAY_MS = 4000;
 const ANT_THINK = deg(22), ANT_WORK = deg(-9), ANT_WAIT = deg(10), ANT_SPEAK = deg(12);
 /** Asleep they hang down beside the head (a robot dozing off lets them fall 120 to 145 degrees; here as far as they still show). */
 const ANT_SLEEP = deg(110);
+/**
+ * The furthest down sleep hangs one: as far as a drooped mood holds them (sad's 128 degrees), beside the head. Past
+ * it they swing in behind the head and are lost (by 210 degrees, wholly), so a droop held when he falls asleep, or
+ * falling asleep in a drooped mood, hangs them here and no further.
+ */
+const ANT_HANG = deg(128);
 /** A figure's own turning, in radians per ms. (The dots' is the pace of their pulse: once along the row every 1.5 s.) */
 const SPIN: Record<Form, number> = { ring: TAU / 1000, orbit: TAU / 1400, radar: TAU / 1900, progress: 0, dots: TAU / 1500 };
 
@@ -791,7 +797,8 @@ export class Rig {
     const act = this.activity;
     if (act === 'thinking') { l += this.side < 0 ? ANT_THINK : -ANT_THINK / 3; r += this.side > 0 ? ANT_THINK : -ANT_THINK / 3; }
     else if (act === 'working') { l += ANT_WORK; r += ANT_WORK; }
-    else if (act === 'sleeping') { l += ANT_SLEEP; r += ANT_SLEEP; }
+    // Asleep: down by ANT_SLEEP from where they are held, but no further than ANT_HANG (one held lower stays there).
+    else if (act === 'sleeping') { l = Math.max(l, Math.min(l + ANT_SLEEP, ANT_HANG)); r = Math.max(r, Math.min(r + ANT_SLEEP, ANT_HANG)); }
     return [l, r];
   }
 

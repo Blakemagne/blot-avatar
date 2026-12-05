@@ -137,7 +137,7 @@ attending to someone, and the `attentive` mood is listening's body language.
 | working | both draw in 9 degrees | reads, sweeping side to side |
 | waiting | rock 10 degrees with his sway | rocks and nods now and then |
 | speaking | each syllable flicks them out (12 degrees at a full one) | bobs with the voice |
-| sleeping | hang down beside the head (110 degrees: the sleep1 recording lets them fall 120 to 145) | sinks; his lenses stay open, as a camera's do |
+| sleeping | hang down beside the head (110 degrees: the sleep1 recording lets them fall 120 to 145); held lower (a droop, or sad, sleepy or lost), no further than 128 degrees, where they still show beside it | sinks; his lenses stay open, as a camera's do |
 
 Pokes (`spin`, `nod`, `hop`) and every cue play on him; a blink changes nothing on his lenses.
 

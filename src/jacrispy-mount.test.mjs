@@ -182,6 +182,59 @@ test('under reduced motion, asleep, his head and his whole body hang their anten
   } finally { prefer(false); }
 });
 
+// ---- Moving (not reduced), his antennas show beside his head when they droop: asleep with a droop held, asleep in
+// a drooped mood, and in those moods awake. What shows of an antenna is the area of its path the body's path does
+// not cover (both as mount wrote them), sampled on a half-pixel grid.
+
+const rings = (d) => d.split('M').filter(Boolean).map((s) => s.replace(/Z/g, '').split('L').map((p) => p.trim().split(/\s+/).map(Number)));
+const within = (rs, x, y) => { let c = false; for (const p of rs) for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, yi] = p[i], [xj, yj] = p[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
+/** Square pixels of the antenna path `a` that the body path `b` leaves showing. */
+function showing(a, b, step = 0.5) {
+  const A = rings(a), B = rings(b), xs = A.flat().map((p) => p[0]), ys = A.flat().map((p) => p[1]);
+  let n = 0;
+  for (let x = Math.min(...xs); x <= Math.max(...xs); x += step) for (let y = Math.min(...ys); y <= Math.max(...ys); y += step) if (within(A, x, y) && !within(B, x, y)) n++;
+  return n * step * step;
+}
+
+test('moving, asleep with a droop held or in a drooped mood (sad, sleepy, lost), his antennas still show beside his head', () => {
+  const D = 180 / Math.PI;
+  // What shows of one antenna standing at rest, facing front: the yardstick.
+  const rest = new El('div');
+  const r0 = mount(rest, { shape: 'jacrispy', size: 96 });
+  const yard = showing(antennaPaths(rest)[0][1], paths(rest)[0].getAttribute('d'));
+  r0.destroy();
+  assert.ok(yard > 10, `an antenna at rest shows ${yard} px²`);
+  const cases = [
+    ...['droop', 'out'].map((pose) => [`asleep, ${pose} held`, 'sleeping', (rig) => { const [l, r] = ANTENNA_POSES[pose]; rig.setAntennas(deg(l), deg(r), 400); }]),
+    ...['sad', 'sleepy', 'lost'].flatMap((mood) => [[`asleep, ${mood}`, 'sleeping', (rig) => jacrispyMood(rig, mood)], [`awake, ${mood}`, 'idle', (rig) => jacrispyMood(rig, mood)]]),
+  ];
+  for (const [name, activity, pick] of cases) {
+    // As the studio does it: the activity on the mount, then the pose or mood told to his rig, then motion().
+    const host = new El('div');
+    const m = mount(host, { shape: 'jacrispy', size: 96, activity });
+    see(host, true);
+    let t = 0;
+    for (; t < 2500; t += 16) pump(t);
+    pick(m.live.rig);
+    m.live.motion();
+    let frames = 0;
+    for (const end = t + 6600; t < end; t += 16) {
+      pump(t);
+      if (++frames % 12) continue;
+      const drawn = antennaPaths(host), body = paths(host)[0].getAttribute('d'), s = m.live.rig.state;
+      const at = `${name}, ${frames * 16} ms in (antennas ${s.antennas.map((a) => (a * D).toFixed(0))}, yaw ${(s.pose.yaw * D).toFixed(0)})`;
+      assert.equal(drawn.length, 2, `${at}: both antenna paths drawn`);
+      const seen = drawn.map(([, d]) => (d && /^M/.test(d) ? showing(d, body) : 0));
+      // Turned, the far one may hang behind his head, as it would; the near one shows. Facing front, both show.
+      assert.ok(Math.max(...seen) > yard / 2, `${at}: one shows at least half an antenna (${seen.map((x) => x.toFixed(1))} px² of ${yard.toFixed(1)})`);
+      if (Math.abs(s.pose.yaw * D) < 10) for (const x of seen) assert.ok(x > yard / 4, `${at}: facing front, each shows (${seen.map((v) => v.toFixed(1))} px²)`);
+    }
+    // And where they come to rest: no further down than beside his head.
+    for (const a of m.live.rig.state.antennas) assert.ok(a * D < 140, `${name}: held at ${(a * D).toFixed(0)} degrees, beside his head`);
+    m.destroy();
+  }
+});
+
 // ---- His colours through a change of shape alone, and on every frame createLive hands out
 
 const fills = (host) => paths(host).map((p) => p.style.fill);
