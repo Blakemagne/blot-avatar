@@ -49,6 +49,13 @@ turned to the viewer.
   the viewer the two draw exactly the same paths (tested). Spread `{ ...JACRISPY, showsBack: true }` to give the
   legacy head, or any body of your own, a back.
 
+His head's antennas held out (`out`, `wide`) or hanging down (`droop`, sad, lost, asleep) reach 2.25 body units
+from the middle, past the drawing box (1.53 each way). So `JACRISPY_HEAD` also asks for `room: 1.5` (a `Body`
+field): `mount()` draws it in an svg and view box half as wide again about the middle (`svgBox(size, room)`), at the
+same scale, so no pose is cut. A renderer of your own should do the same. His whole body fits the box as it is, and
+the legacy `JACRISPY` has no room and is drawn in the box it always was. On the demo's stage he is drawn smaller,
+when the stage is narrow, so that every pose stays inside it.
+
 ## Measurements
 
 Measured from the Reachy Mini's published design (Pollen Robotics, https://github.com/pollen-robotics/reachy_mini):

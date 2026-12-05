@@ -491,27 +491,42 @@ test('his face goes on every body in BODIES and on percy: lenses fixed, the bar 
   }
 });
 
-test('his antennas are in the picture and behind his head at every pose he holds, from every side', () => {
-  // His head alone is drawn as his own package drew it, big in the picture: held out sideways (wide, out, droop,
-  // left, right) his antennas reach past the drawing's box, into the overflow that mount() leaves visible (at most
-  // 1.5 times as far out). Held near upright, and on his whole body at every pose, they stay inside it.
-  const UPRIGHT = ['rest', 'up', 'cross'];
-  for (const body of [JACRISPY, JACRISPY_FULL]) {
-    for (const [name, [l, r]] of Object.entries(J.ANTENNA_POSES)) {
-      const reach = body === JACRISPY && !UPRIGHT.includes(name) ? 1.5 * VIEW_HALF : VIEW_HALF;
+/** Every pose his antennas are held in: each of ANTENNA_POSES (droop among them), the sad and lost moods' held angles, and asleep. */
+const HELD_POSES = () => [
+  ...Object.entries(J.ANTENNA_POSES).map(([name, a]) => [name, (rig) => rig.setAntennas(deg(a[0]), deg(a[1]))]),
+  ['sad', (rig) => jacrispyMood(rig, 'sad')], ['lost', (rig) => jacrispyMood(rig, 'lost')], ['asleep', (rig) => rig.setActivity('sleeping')],
+];
+
+test('his antennas are behind his head and inside the svg mount draws him in, at every pose he holds, from every side', () => {
+  // The box mount() draws in reaches OVERDRAW body units from the middle (1.53, the drawing box) times the body's
+  // room. His head's antennas held out or hanging down reach 2.25, so his registry head asks for room 1.5 (2.30):
+  // every pose is inside the svg that is really drawn, no allowance past it. His whole body fits in room 1.
+  const { OVERDRAW, svgBox } = E;
+  assert.ok(Math.abs(OVERDRAW - VIEW_HALF) < 1e-9);
+  assert.equal(JACRISPY_HEAD.room, 1.5);
+  assert.equal(JACRISPY_FULL.room, undefined);
+  assert.equal(JACRISPY.room, undefined, 'the legacy head is as it was');
+  let furthest = 0;
+  for (const body of [JACRISPY_HEAD, JACRISPY_FULL]) {
+    const half = OVERDRAW * (body.room ?? 1);
+    const [, , side] = svgBox(96, body.room).viewBox.split(' ').map(Number);
+    assert.ok(Math.abs(side / 2 / 18 - half) < 1e-3, `${body.id}: the view box is ${half} body units each way`);
+    for (const [name, hold] of HELD_POSES()) {
       const rig = new Rig({ seed: 1, idle: false, blinks: false, body });
-      rig.setAntennas(deg(l), deg(r));
-      settle(rig, 2500);
-      for (const yaw of [-150, -90, -30, 0, 30, 90, 150]) {
-        const s = { ...rig.state, pose: { yaw: deg(yaw), pitch: 0, roll: 0 } };
+      hold(rig);
+      settle(rig, 6500);
+      for (let yaw = -180; yaw < 180; yaw += 15) for (const pitch of [-6, 0, 6]) {
+        const s = { ...rig.state, pose: { yaw: deg(yaw), pitch: rig.state.pose.pitch + deg(pitch), roll: rig.state.pose.roll } };
         const shapes = layerShapes(body, s, 160).filter((x) => x.id.startsWith('antenna'));
         assert.equal(shapes.length, 2, `${body.id} ${name} at ${yaw}`);
         for (const a of shapes) {
           const [x0, y0, x1, y1] = bounds(a.polys);
-          assert.ok(-y0 < reach && y1 < reach && x0 > -reach && x1 < reach, `${body.id} ${name} at ${yaw}: ${a.id} in the picture`);
+          if (body === JACRISPY_HEAD) furthest = Math.max(furthest, -x0, x1, -y0, y1);
+          assert.ok(-y0 < half && y1 < half && x0 > -half && x1 < half, `${body.id} ${name} at ${yaw}, ${pitch}: ${a.id} inside ${half.toFixed(2)}: ${[x0, y0, x1, y1].map((v) => v.toFixed(2))}`);
           assert.equal(a.front, false, `${body.id} ${name} at ${yaw}: ${a.id} behind`);
         }
       }
     }
   }
+  assert.ok(furthest > OVERDRAW * 1.4, `his head needs the room: its antennas reach ${furthest.toFixed(2)}`);
 });

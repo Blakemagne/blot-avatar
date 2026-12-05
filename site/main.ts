@@ -19,7 +19,7 @@ import PROMPT from './prompt.md';
 import portraitSheet from './portraits.json';
 import {
   JACRISPY_FACE_ON, JACRISPY_PICKS, TURNED_AWAY, dragTurn, holdTurn, isJacrispyPick, jacrispyInk, jacrispyWear, stageTurns,
-  AGENTS, designBrief, percyPaint, studioBodyFrame, freeId, isAgent, parseImport, percyPartPreview, eyePreview, readColour, readMaterial, readShare, repairBrief, reviveYours, shareLink, stillSvg, type Agent,
+  AGENTS, designBrief, percyPaint, stageFit, studioBodyFrame, freeId, isAgent, parseImport, percyPartPreview, eyePreview, readColour, readMaterial, readShare, repairBrief, reviveYours, shareLink, stillSvg, type Agent,
 } from './studio';
 
 /** The move this page adds through the `clips` option: a waggle. The same text is on the page. */
@@ -389,8 +389,9 @@ function stageOptions(): MountOptions {
   const frame = studioBodyFrame(body!);
   // The slider sets the resting body's longest visible dimension. Reserve the
   // same headroom for every wearer so changing a hat cannot shrink its body.
-  const span = Math.min(pg.size, width / 1.5, height / 1.65);
-  options.size = span / frame.span;
+  // (One with antennas, as jacrispy, is drawn smaller if it must be, to keep every pose inside the stage.)
+  const { size: fitted, span } = stageFit(body!, pg.size, width, height);
+  options.size = fitted;
   const extra = body?.dotStyle?.extra;
   const lift = extra === 'Bow tie' ? -.05 : extra && extra !== 'None' ? .07 : 0;
   const x = -frame.x * options.size, y = -frame.y * options.size + lift * span;

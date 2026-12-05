@@ -3,11 +3,11 @@
 
 import { glossyFill } from './gloss';
 import { coatLayer, type CoatLayer } from './coat/layer';
-import { VIEW_BOX, colours, type Drawing } from './engine/draw';
+import { colours, type Drawing } from './engine/draw';
 import { clipEyes, writeLayers, type Paint } from './layers';
 import { createLive, ownColours, paintedMaterial, type Live, type LiveProps, type Material } from './live';
 import { glowFilter, paintEffects, type FxPaint } from './paint';
-import { svgBox, type Shape } from './still';
+import { bodyOf, svgBox, type Shape } from './still';
 import { onMotion, reducedMotion } from './ticker';
 import { eyeInk, furShown, paintSkin, skinPaint, ultraId } from './ultra';
 
@@ -105,11 +105,11 @@ export function mount(host: HTMLElement, o: MountOptions): Mounted {
   /** The effects' colours: a powered avatar's twinkles and halo take its skin's rainbow and halo. */
   const fxPaint = (c: FxPaint): FxPaint => (skin ? { ...c, ...skinPaint(skin.id) } : c);
   const boxed = (size: number) => {
-    const b = svgBox(size);
+    const b = svgBox(size, (opts.body ?? bodyOf(opts.shape)).room);
     for (const s of split ? [split.below, svg] : [svg]) {
       s.setAttribute('width', String(b.width));
       s.setAttribute('height', String(b.height));
-      s.setAttribute('viewBox', VIEW_BOX);
+      s.setAttribute('viewBox', b.viewBox);
       s.style.position = 'absolute';
       s.style.left = `${b.left}px`;
       s.style.top = `${b.top}px`;

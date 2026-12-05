@@ -196,6 +196,13 @@ export interface Body {
    * jacrispyFace() do not, and draw as they always have.
    */
   showsBack?: boolean;
+  /**
+   * The room a renderer leaves round it, as a multiple of the drawing box (1 when not given): for a body whose parts
+   * reach further than the box, as jacrispy's head's antennas do held out or hanging down. mount() widens its svg
+   * and its view box by this much about the middle (svgBox), so nothing is cut and the body is drawn at the same
+   * scale; the paths are the same.
+   */
+  room?: number;
   /** The colour a renderer draws it in when it is given none ('#rrggbb'). */
   colour?: string;
   /** The colour a renderer draws its eyes in when it is given none: a lens's glass, whatever the body's colour. */

@@ -314,3 +314,56 @@ test('his panel has the turn control, and the stage turns him by a drag', async 
   assert.match(main, /jacYaw = dragTurn\(drag\.from, dx, stage\.clientWidth\)/);
   assert.match(readFileSync(new URL('./style.css', import.meta.url), 'utf8'), /\[data-turns="true"\] \{ touch-action: pan-y/);
 });
+
+// ---- jacrispy framed on the stage: every pose of his antennas inside the stage and inside the svg mount draws
+
+/**
+ * The studio's stage at each width checked, [width, height] px, and the slider's size there, as the built page
+ * lays it out in headless Chromium (viewports 358x740, 358x640, 390x844, 430x932 and 1280x900).
+ */
+const STAGES = { '358': [324, 220, 150], '358 short': [324, 190, 150], '390': [356, 251, 150], '430': [396, 278, 150], '1280': [595, 438, 180] };
+
+test('on the stage at 358, 390, 430 and 1280 px wide, every pose of his antennas is inside the stage and inside the svg, head, whole body and face on the heart', async () => {
+  const { BODIES, OVERDRAW, Rig, bodyFor, bounds, deg, layerShapes, jacrispyMood, svgBox } = await import('../src/index.ts');
+  const held = [
+    ...Object.entries((await import('../src/index.ts')).ANTENNA_POSES).map(([name, [l, r]]) => [name, (rig) => rig.setAntennas(deg(l), deg(r)), 2500]),
+    ['sad', (rig) => jacrispyMood(rig, 'sad'), 3000], ['lost', (rig) => jacrispyMood(rig, 'lost'), 6600], ['asleep', (rig) => rig.setActivity('sleeping'), 6500],
+  ];
+  const bodies = [['head', bodyFor('jacrispy')], ['whole body', bodyFor('jacrispy-full')], ['face on the heart', S.jacrispyWear(false, 'heart').body]];
+  // Where each pose's antennas reach, body units, at every 15 degrees round and nodded 6 either way.
+  const reach = new Map();
+  for (const [what, body] of bodies) {
+    let r = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [, hold, ms] of held) {
+      const rig = new Rig({ seed: 1, idle: false, blinks: false, body });
+      hold(rig);
+      for (let t = 0; t < ms; t += 16) rig.step(16);
+      for (let yaw = 0; yaw < 360; yaw += 15) for (const pitch of [-6, 0, 6]) {
+        const s = { ...rig.state, pose: { ...rig.state.pose, yaw: deg(yaw), pitch: rig.state.pose.pitch + deg(pitch) } };
+        const [x0, y0, x1, y1] = bounds(layerShapes(body, s, 160).filter((l) => l.id.startsWith('antenna')).flatMap((l) => l.polys));
+        r = [Math.min(r[0], x0), Math.min(r[1], y0), Math.max(r[2], x1), Math.max(r[3], y1)];
+      }
+    }
+    reach.set(what, r);
+  }
+  assert.equal(S.jacrispyWear(false, 'heart').body, S.jacrispyWear(false, 'heart').body, 'his face on the heart is the same body on every update');
+  for (const [at, [width, height, wanted]] of Object.entries(STAGES)) for (const [what, body] of bodies) {
+    const { size } = S.stageFit(body, wanted, width, height), frame = S.studioBodyFrame(body);
+    const [x0, y0, x1, y1] = reach.get(what);
+    // On the stage: u body units out is (u / 2 - frame) * size px from the stage's middle.
+    const px = [(x0 / 2 - frame.x) * size, (y0 / 2 - frame.y) * size, (x1 / 2 - frame.x) * size, (y1 / 2 - frame.y) * size];
+    assert.ok(px[0] > -width / 2 && px[2] < width / 2 && px[1] > -height / 2 && px[3] < height / 2,
+      `${at}: ${what} inside the ${width} x ${height} stage at size ${size.toFixed(1)}: ${px.map((v) => v.toFixed(1))}`);
+    // In the svg: mount's box reaches OVERDRAW times the body's room, body units from the middle.
+    const half = OVERDRAW * (body.room ?? 1);
+    assert.ok(-x0 < half && x1 < half && -y0 < half && y1 < half, `${at}: ${what} inside its svg (${half.toFixed(2)}): ${reach.get(what).map((v) => v.toFixed(2))}`);
+    assert.ok(Math.abs(svgBox(size, body.room).width - size * half) < 1e-9, `${at}: ${what}'s svg`);
+  }
+  // At 1280 there is room: he is drawn at the slider's size, as before.
+  const head = bodyFor('jacrispy'), [w, h, want] = STAGES['1280'];
+  assert.equal(S.stageFit(head, want, w, h).size, Math.min(want, w / 1.5, h / 1.65) / S.studioBodyFrame(head).span);
+  // A body without antennas is framed as it always was.
+  for (const body of [BODIES.blob, BODIES.heart]) for (const [width, height, wanted] of Object.values(STAGES))
+    assert.equal(S.stageFit(body, wanted, width, height).size, Math.min(wanted, width / 1.5, height / 1.65) / S.studioBodyFrame(body).span, body.id);
+  assert.equal(S.roomFor(head), head.room, 'his head\'s room is the least that holds every pose (to 0.05)');
+});

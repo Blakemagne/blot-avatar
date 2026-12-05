@@ -45,11 +45,14 @@ export const OVERDRAW = VIEW / 36;
 /**
  * The SVG box a drawing sits in, for a slot of `size` px: placed absolutely, `left` and `top` px from the slot's
  * corner. Give the svg `overflow: visible`: a "!" and sleep's Zs go above even this box. (A host that clips its
- * overflow clips them too.)
+ * overflow clips them too.) `room` (a body's Body.room) widens the box and its view box together about the
+ * middle, so the drawing keeps its scale and nothing reaching that far is cut.
  */
-export function svgBox(size: number): { width: number; height: number; viewBox: string; left: number; top: number } {
-  const draw = size * OVERDRAW, off = (draw - size) / 2;
-  return { width: draw, height: draw, viewBox: VIEW_BOX, left: -off, top: -off };
+export function svgBox(size: number, room = 1): { width: number; height: number; viewBox: string; left: number; top: number } {
+  const r = room > 1 && Number.isFinite(room) ? room : 1;
+  const draw = size * OVERDRAW * r, off = (draw - size) / 2;
+  const v = VIEW * r, at = Math.round(((VIEW - v) / 2) * 1e4) / 1e4, side = Math.round(v * 1e4) / 1e4;
+  return { width: draw, height: draw, viewBox: r === 1 ? VIEW_BOX : `${at} ${at} ${side} ${side}`, left: -off, top: -off };
 }
 
 /** Where a coat's picture sits in its slot (coatBox). */

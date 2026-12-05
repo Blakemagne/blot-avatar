@@ -141,9 +141,11 @@ export const JACRISPY: Body = jacrispy();
 /**
  * His head as `bodyFor('jacrispy')`, `bodyOf('jacrispy')` and `mount({ shape: 'jacrispy' })` draw it: JACRISPY
  * with a back (`showsBack`), so turned away it shows his white back, as the robot has no lenses on the back of its
- * head. From the front, and at every pose that faces the viewer, it draws exactly as JACRISPY does.
+ * head. From the front, and at every pose that faces the viewer, it draws exactly as JACRISPY does. Its antennas
+ * held out or hanging down reach 2.25 body units from the middle, past the drawing box (1.53), so it asks for half
+ * as much room again (`room: 1.5`): mount() draws it in a box that wide, at the same scale.
  */
-export const JACRISPY_HEAD: Body = { ...JACRISPY, showsBack: true };
+export const JACRISPY_HEAD: Body = { ...JACRISPY, showsBack: true, room: 1.5 };
 
 /**
  * The whole robot, measured (mm, from the floor; see docs/jacrispy.md). His body is a round column 190 tall: 144

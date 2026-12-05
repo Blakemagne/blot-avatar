@@ -29,6 +29,7 @@ class El {
   fire(type, e = {}) { for (const fn of [...(this.on.get(type) ?? [])]) fn(e); }
   listeners() { let n = 0; for (const s of this.on.values()) n += s.size; return n; }
   getBoundingClientRect() { return { left: 0, top: 0, width: 72, height: 72 }; }
+  get lastChild() { return this.children[this.children.length - 1] ?? null; }
 }
 const page = { hidden: false, on: {}, addEventListener(type, fn) { this.on[type] = fn; }, createElementNS: (ns, tag) => new El(tag, ns) };
 globalThis.document = page;
@@ -222,5 +223,48 @@ test('createLive\'s first frame and every attached one carry his own colour and 
     assert.ok(got.length > 2, `${shape}: frames drawn`);
     for (const d of got) assert.deepEqual([d.fill, d.eyeFill], [fill, eyeFill], `${shape}: an attached frame`);
     stop();
+  }
+});
+
+// ---- The box mount draws him in: room for every pose of his antennas, his paths as drawn
+
+test('mount draws his head in a box with room for his antennas, and every pose he holds stays inside the svg it draws', async () => {
+  const { OVERDRAW, VIEW_BOX, svgBox } = await import('./index.ts');
+  const { JACRISPY } = await import('./jacrispy.ts');
+  const numbers = (d) => (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+  const poses = [
+    // (Each settled for longer than its move takes: lost's droop takes 6 s, sad's 2.2 s.)
+    ...Object.entries(ANTENNA_POSES).map(([name, [l, r]]) => [name, {}, (rig) => rig.setAntennas(deg(l), deg(r)), 2000]),
+    ['sad', {}, (rig) => jacrispyMood(rig, 'sad'), 3000], ['lost', {}, (rig) => jacrispyMood(rig, 'lost'), 6600], ['asleep', { activity: 'sleeping' }, () => {}, 3000],
+  ];
+  for (const [shape, room] of [['jacrispy', 1.5], ['jacrispy-full', 1]]) {
+    for (const [name, o, hold, ms] of poses) for (const yaw of name === 'asleep' ? [0] : [0, 60, 150]) {
+      const host = new El('div');
+      const m = mount(host, { shape, size: 96, idle: false, ...o });
+      see(host, true);
+      const svg = host.children[0];
+      assert.equal(svg.getAttribute('viewBox'), svgBox(96, room).viewBox, `${shape}: its view box`);
+      assert.ok(Math.abs(Number(svg.getAttribute('width')) - 96 * OVERDRAW * room) < 1e-6, `${shape}: as wide as its room`);
+      const [vx, vy, vw, vh] = svg.getAttribute('viewBox').split(' ').map(Number);
+      hold(m.live.rig);
+      if (yaw) m.live.rig.rest({ yaw: deg(yaw), pitch: 0, roll: 0 });
+      for (let t = 16; t < ms; t += 16) pump(t);
+      const drawn = antennaPaths(host);
+      assert.equal(drawn.length, 2, `${shape} ${name}: both antennas`);
+      for (const [id, d] of drawn) {
+        const n = numbers(d), xs = n.filter((_, i) => i % 2 === 0), ys = n.filter((_, i) => i % 2 === 1);
+        assert.ok(Math.min(...xs) > vx && Math.max(...xs) < vx + vw && Math.min(...ys) > vy && Math.max(...ys) < vy + vh,
+          `${shape} ${name} at ${yaw}: ${id} inside the view box ${vx} ${vy} ${vw} ${vh}: x ${Math.min(...xs).toFixed(1)}..${Math.max(...xs).toFixed(1)}, y ${Math.min(...ys).toFixed(1)}..${Math.max(...ys).toFixed(1)}`);
+      }
+      m.destroy();
+    }
+  }
+  // The legacy head, a body of no room, and the heart are drawn in the box they always were.
+  for (const o of [{ shape: 'jacrispy', body: JACRISPY }, { shape: 'heart' }, { shape: 'blob' }]) {
+    const host = new El('div');
+    const m = mount(host, { size: 96, ...o });
+    assert.equal(host.children[0].getAttribute('viewBox'), VIEW_BOX, o.body ? 'the legacy head' : o.shape);
+    assert.ok(Math.abs(Number(host.children[0].getAttribute('width')) - 96 * OVERDRAW) < 1e-6);
+    m.destroy();
   }
 });

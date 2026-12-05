@@ -4,7 +4,7 @@
 // Scholz and its contributors (MIT; see THIRD_PARTY_NOTICES.md).
 
 import {
-  BODIES, JACRISPY_COLOUR, jacrispyFace, jacrispyPaint, isJacrispy, type Rig,
+  ANTENNA_POSES, BODIES, FACES, OVERDRAW, JACRISPY_COLOUR, JACRISPY_MOODS, deg, jacrispyFace, jacrispyPaint, isJacrispy, layerShapes, type Rig,
   avatarParts, BOT_COLOURS, CALM_ULTRA, eyeInk, roleColour, skinMarkup, skinPaint, bodyOf, bounds, coatMesh, drawAvatar, rotation, silhouette, type AvatarParts, type Body, stillState, validateAvatar, type AvatarDefinition, type Material, type Shape,
 } from '@blot/avatar';
 
@@ -45,6 +45,76 @@ export function studioBodyFrame(wearer: Body): BodyFrame {
   const frame = { x: (x0+x1)/4, y: (y0+y1)/4, span: Math.max(x1-x0,y1-y0)/2 };
   bodyFrames.set(body,frame);
   return frame;
+}
+
+/** Bounds in body units, y down: [left, top, right, bottom]. */
+type Reach = readonly [number, number, number, number];
+/**
+ * The antenna angles (degrees, outward) a stage keeps in view: each of ANTENNA_POSES, each of his moods' held
+ * angles, and sleep's droop (110 on each, with the head sunk a little).
+ */
+export const STAGE_HELD: readonly (readonly [number, number])[] = [
+  ...Object.values(ANTENNA_POSES), ...Object.values(JACRISPY_MOODS).map((m) => m.antennas), [110, 110],
+];
+const reaches = new WeakMap<Body, Reach | null>();
+/**
+ * How far a body with antennas reaches, in body units, with its antennas held at each of STAGE_HELD and turned
+ * all the way round (every 30 degrees, level and nodded 6 degrees either way): its outline, its stand, and its
+ * antennas (drawn coarsely, which errs a little wide, and without its decals, which stay inside its outline).
+ * null for a body without antennas, which the stage frames by its shell alone, as before.
+ */
+export function stageReach(body: Body): Reach | null {
+  if (!body.antennas) return null;
+  if (reaches.has(body)) return reaches.get(body)!;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const take = ([a0, b0, a1, b1]: readonly number[]): void => { x0 = Math.min(x0, a0); y0 = Math.min(y0, b0); x1 = Math.max(x1, a1); y1 = Math.max(y1, b1); };
+  const bare: Body = { ...body, decals: [], stand: undefined };
+  const held = [...new Map(STAGE_HELD.map((a) => [a.join(), a])).values()];
+  for (let yaw = 0; yaw < 360; yaw += 30) {
+    if (body.stand) take(bounds(silhouette(body.stand, rotation({ yaw: deg(yaw), pitch: 0, roll: 0 }), 32)));
+    for (const pitch of [-6, 0, 6]) {
+      const pose = { yaw: deg(yaw), pitch: deg(pitch), roll: 0 };
+      take(bounds(silhouette(body, rotation(pose), 32)));
+      for (const [l, r] of held) {
+        const state = { pose, eye: { x: 0, y: 0 }, lid: 1, face: FACES.neutral, antennas: [deg(l), deg(r)] as [number, number] };
+        take(bounds(layerShapes(bare, state, 32).filter((x) => x.id.startsWith('antenna')).flatMap((x) => x.polys)));
+      }
+    }
+  }
+  const reach = [x0, y0, x1, y1] as const;
+  reaches.set(body, reach);
+  return reach;
+}
+/**
+ * The room (Body.room) a body needs for every held pose of its antennas (stageReach) to stay inside the svg mount
+ * draws it in: its furthest reach over the drawing box's half (OVERDRAW body units), to the next 0.05, and 1 at least.
+ */
+export function roomFor(body: Body): number {
+  const reach = stageReach(body);
+  if (!reach) return 1;
+  return Math.max(1, Math.ceil((Math.max(...reach.map(Math.abs)) / OVERDRAW) * 20) / 20);
+}
+/** The least room kept between a body's furthest reach (stageReach) and the stage's edge, px. */
+export const STAGE_MARGIN = 6;
+/**
+ * The mount size the stage draws a body at: the slider's `wanted` px for its longest side (`span`), as far as a
+ * stage `width` by `height` px leaves room for (a third of its width and about two fifths of its height to spare).
+ * A body with antennas is drawn smaller still if it must be, so that every held pose (stageReach) stays inside the
+ * stage, STAGE_MARGIN px from each edge, with its frame's middle (studioBodyFrame) in the stage's middle.
+ */
+export function stageFit(body: Body, wanted: number, width: number, height: number): { size: number; span: number } {
+  const frame = studioBodyFrame(body);
+  const span = Math.min(wanted, width / 1.5, height / 1.65);
+  let size = span / frame.span;
+  const reach = stageReach(body);
+  if (reach) {
+    const [x0, y0, x1, y1] = reach;
+    // (A point u body units out is u/2 - frame px off the stage's middle at a mount size of 1.)
+    const across = Math.max(Math.abs(x0 / 2 - frame.x), Math.abs(x1 / 2 - frame.x));
+    const down = Math.max(Math.abs(y0 / 2 - frame.y), Math.abs(y1 / 2 - frame.y));
+    size = Math.min(size, (width / 2 - STAGE_MARGIN) / across, (height / 2 - STAGE_MARGIN) / down);
+  }
+  return { size, span };
 }
 
 // ---- Prompts
@@ -305,9 +375,22 @@ export function jacrispyInk(colour: string, page = '#FFFFFF'): { color: string; 
   return { color: ink.colour, eyeFill: ink.eyeFill, paint: { ...ink.paint }, refused: !own };
 }
 
-/** What the stage wears for him: his head or his whole body, or his face on another body (`on`, one of JACRISPY_FACE_ON). */
+const facesOn = new Map<string, Body>();
+/**
+ * What the stage wears for him: his head or his whole body, or his face on another body (`on`, one of
+ * JACRISPY_FACE_ON). His face on a body is made once per body, so every update of the stage gets the same one, and
+ * given the room its antennas need (roomFor).
+ */
 export function jacrispyWear(full: boolean, on: string | null): { shape: Shape; body: Body } {
-  if (on && JACRISPY_FACE_ON.includes(on)) return { shape: on as Shape, body: jacrispyFace(bodyOf(on as Shape)) };
+  if (on && JACRISPY_FACE_ON.includes(on)) {
+    let body = facesOn.get(on);
+    if (!body) {
+      const face = jacrispyFace(bodyOf(on as Shape));
+      body = { ...face, room: roomFor(face) };
+      facesOn.set(on, body);
+    }
+    return { shape: on as Shape, body };
+  }
   const shape = (full ? 'jacrispy-full' : 'jacrispy') as Shape;
   return { shape, body: bodyOf(shape) };
 }
