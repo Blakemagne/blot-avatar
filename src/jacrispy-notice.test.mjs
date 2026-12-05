@@ -28,11 +28,73 @@ test('THIRD_PARTY_NOTICES.md, the README, his docs and his entry credit Pollen R
   }
 });
 
-test('no design file (mesh, robot description, sound) and no path of the robot\'s repository is tracked', () => {
-  const files = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
-  assert.ok(files.length > 100 && files.includes('src/jacrispy.ts'), 'the tracked tree is read');
-  const covered = files.filter((f) => /\.(stl|obj|dae|urdf|xml|mjcf|ply|step|stp|ogg|wav|mp3|part)$/i.test(f) || /reachy_mini/i.test(f));
-  assert.deepEqual(covered, []);
+const { licenceGuard, namesListProblems, recordingShaped } = await import('../scripts/licence-guard.mjs');
+const tracked = () => execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
+/** The tracked tree with `extra` files added (path: text), read from the worktree otherwise. */
+const withFiles = (extra) => [[...tracked(), ...Object.keys(extra).filter((f) => !tracked().includes(f))], (f) => (Object.hasOwn(extra, f) ? extra[f] : read(f))];
+/** A move recording, in the shape the emotions library keeps its recordings: times, and each frame's head and antennas. */
+const RECORDING = JSON.stringify({
+  description: 'a nod', time: [0, 0.04, 0.08],
+  set_target_data: [0, 1, 2].map((i) => ({ head: [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0.01 * i], [0, 0, 0, 1]], antennas: [0.1 * i, -0.1 * i], body_yaw: 0, check_collision: false })),
+});
+
+test('the tracked tree passes the no-mesh guard: no design or sound file, no path of the robot\'s repository, no JSON but the allowed, no recording', () => {
+  const files = tracked();
+  assert.ok(files.length > 100 && files.includes('src/jacrispy.ts') && files.includes('src/jacrispy-recordings.json'), 'the tracked tree is read');
+  assert.deepEqual(licenceGuard(files, read), []);
+});
+
+test('the guard rejects a recording added as assets/yes1.json, and any recording-shaped JSON, even where JSON is allowed', () => {
+  const [files, reader] = withFiles({ 'assets/yes1.json': RECORDING });
+  const problems = licenceGuard(files, reader);
+  assert.ok(problems.includes("assets/yes1.json: holds a move recording's shape"), problems.join('; '));
+  assert.ok(problems.includes('assets/yes1.json: JSON outside the allow-list'), problems.join('; '));
+  assert.ok(problems.includes('assets/yes1.json: named after a recording in the library'), problems.join('; '));
+  // Allowed places, under another name, and the frames without their wrapper: still a recording.
+  for (const [path, text] of [['golden/dots/nod.json', RECORDING], ['tsconfig.moves.json', RECORDING], ['golden/frames.json', JSON.stringify(JSON.parse(RECORDING).set_target_data)],
+    ['golden/m.json', JSON.stringify({ timestamps: [0, 1], antennas: [[0, 0], [1, 1]] })]]) {
+    const [f, r] = withFiles({ [path]: text });
+    assert.ok(licenceGuard(f, r).includes(`${path}: holds a move recording's shape`), path);
+  }
+  // A recording's own name, under any extension.
+  for (const path of ['assets/yes1.bin', 'docs/sad1.txt']) {
+    const [f, r] = withFiles({ [path]: 'x' });
+    assert.deepEqual(licenceGuard(f, r), [`${path}: named after a recording in the library`]);
+  }
+  assert.equal(recordingShaped(read('package.json')), false);
+  assert.equal(recordingShaped(read('src/jacrispy-recordings.json')), false);
+});
+
+test('the guard rejects any tracked JSON outside the allow-list, and allows only its entries', () => {
+  for (const path of ['docs/data.json', 'src/engine/bodies/jacrispy-head.json', 'site/moods.json', 'assets/a.JSON', 'golden.json'])
+    { const [f, r] = withFiles({ [path]: '{"ok":true}' }); assert.deepEqual(licenceGuard(f, r), [`${path}: JSON outside the allow-list`], path); }
+  for (const path of ['tsconfig.build.json', 'site/tsconfig.json', 'golden/dots/new.json'])
+    { const [f, r] = withFiles({ [path]: '{"ok":true}' }); assert.deepEqual(licenceGuard(f, r), [], path); }
+});
+
+test('the names list holds names only: an array of name strings, and short strings saying where they are from', () => {
+  const list = JSON.parse(read('src/jacrispy-recordings.json'));
+  assert.ok(Array.isArray(list.names) && list.names.length > 20 && list.names.every((n) => typeof n === 'string'), 'an array of strings');
+  assert.deepEqual(namesListProblems(read('src/jacrispy-recordings.json')), []);
+  const bad = {
+    'an object in names': { ...list, names: [...list.names, { name: 'yes1', time: [0, 1] }] },
+    'numbers in names': { ...list, names: [0.1, 0.2] },
+    'a name with data in it': { ...list, names: [...list.names, 'yes1 0.1 0.2 0.3'] },
+    'a key of data': { ...list, yes1: [[0, 0.1], [1, 0.2]] },
+    'a long string': { ...list, what: 'x'.repeat(2000) },
+    'names not a list': { ...list, names: 'yes1' },
+  };
+  for (const [what, value] of Object.entries(bad)) {
+    const [f, r] = withFiles({ 'src/jacrispy-recordings.json': JSON.stringify(value) });
+    assert.ok(licenceGuard(f, r).some((p) => p.startsWith('src/jacrispy-recordings.json: ')), what);
+  }
+});
+
+test('the guard still rejects design and sound files by extension, and any path naming the robot\'s repository', () => {
+  for (const path of ['assets/model.stl', 'robot/head.STL', 'x/robot.urdf', 'mjcf/scene.xml', 'scene.mjcf', 'head.obj', 'head.dae', 'cad/head.step', 'head.glb', 'sound/move.wav', 'a.ogg', 'b.mp3'])
+    { const [f, r] = withFiles({ [path]: 'x' }); assert.deepEqual(licenceGuard(f, r), [`${path}: a design or sound file`], path); }
+  for (const path of ['vendor/reachy_mini/README.md', 'docs/Reachy_Mini-notes.md'])
+    { const [f, r] = withFiles({ [path]: 'x' }); assert.deepEqual(licenceGuard(f, r), [`${path}: names the robot's repository`], path); }
 });
 
 test('his model is written by hand: no coordinate table pasted from a mesh, and no recording in his moves', () => {
@@ -44,8 +106,5 @@ test('his model is written by hand: no coordinate table pasted from a mesh, and 
     assert.doesNotMatch(text, /(\[\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*\]\s*,\s*){12,}/, `${file} has no table of points`);
     assert.doesNotMatch(text, /set_target_data|"head"\s*:|\.stl|\.urdf/i, `${file} quotes no design or recording file`);
   }
-  // The names list holds names and where they are from, nothing else.
-  const names = JSON.parse(read('src/jacrispy-recordings.json'));
-  assert.ok(names.names.every((n) => /^[a-z0-9_-]+$/.test(n)));
-  assert.equal(read('src/jacrispy-recordings.json').length < 4000, true, 'a short list');
+  assert.equal(read('src/jacrispy-recordings.json').length < 4000, true, 'the names list is short');
 });
