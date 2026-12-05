@@ -148,8 +148,8 @@ This repository is MIT. jacrispy's proportions are measured from the Reachy Mini
 (https://github.com/pollen-robotics/reachy_mini): its software is Apache-2.0 and its hardware design files (URDF, MJCF
 and STL meshes) are CC BY-NC-SA 4.0; none of those files, and no geometry from them, is in this repository. His moves
 are measured from Pollen Robotics' Reachy Mini emotions library (Apache-2.0); no recording from it is in this
-repository. Reachy and Reachy Mini are Pollen Robotics' names; no Pollen Robotics logo or wordmark is used, and this
-project is not affiliated with or endorsed by Pollen Robotics. See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+repository. Reachy and Reachy Mini are trademarks of Pollen Robotics. No Pollen Robotics logo or wordmark is used,
+and this project is not affiliated with or endorsed by Pollen Robotics. See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 ## Pictures
 

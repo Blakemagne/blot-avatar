@@ -514,7 +514,7 @@ Turned away he shows his plain back: `bodyFor('jacrispy')` (and `shape: 'jacrisp
 
 Everything about him (the entry `@blot/avatar/jacrispy`, his measurements, the moods and the recordings they follow, the activities, paint and hats) is in [docs/jacrispy.md](docs/jacrispy.md). On the demo page: `?avatar=jacrispy`.
 
-He is shaped after the Reachy Mini robot by Pollen Robotics (https://github.com/pollen-robotics/reachy_mini). His proportions are measured from its published design, and his moves from Pollen Robotics' Reachy Mini emotions library (Apache-2.0); no geometry, mesh, image, recording or other file from either is included, and the design's hardware files (CC BY-NC-SA 4.0) are not redistributed. The Reachy Mini software is Apache-2.0. Reachy and Reachy Mini are Pollen Robotics' names; this project is not affiliated with or endorsed by Pollen Robotics. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+He is shaped after the Reachy Mini robot by Pollen Robotics (https://github.com/pollen-robotics/reachy_mini). His proportions are measured from its published design, and his moves from Pollen Robotics' Reachy Mini emotions library (Apache-2.0); no geometry, mesh, image, recording or other file from either is included, and the design's hardware files (CC BY-NC-SA 4.0) are not redistributed. The Reachy Mini software is Apache-2.0. Reachy and Reachy Mini are trademarks of Pollen Robotics. This project is not affiliated with or endorsed by Pollen Robotics. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Licence
 

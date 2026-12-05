@@ -28,6 +28,29 @@ test('THIRD_PARTY_NOTICES.md, the README, his docs and his entry credit Pollen R
   }
 });
 
+/** The trademark sentence, word for word. */
+const TRADEMARK = 'Reachy and Reachy Mini are trademarks of Pollen Robotics.';
+/** Does a notice carry the trademark sentence, word for word (whatever wraps it)? */
+const marked = (text) => text.replace(/\s+/g, ' ').includes(TRADEMARK);
+
+test('the README and THIRD_PARTY_NOTICES.md carry the trademark sentence word for word, and so do his docs and his entry', () => {
+  for (const file of ['README.md', 'THIRD_PARTY_NOTICES.md', 'docs/jacrispy.md', 'src/jacrispy.ts']) assert.ok(marked(read(file).replace(/^\/\/ ?/gm, '')), `${file}: "${TRADEMARK}"`);
+});
+
+test('the trademark check fails a notice without the sentence, or with it changed', () => {
+  for (const file of ['README.md', 'THIRD_PARTY_NOTICES.md']) {
+    const text = read(file);
+    assert.ok(marked(text));
+    for (const changed of [
+      text.replace(TRADEMARK, ''),
+      text.replace(TRADEMARK, "Reachy and Reachy Mini are Pollen Robotics' names."),
+      text.replace(TRADEMARK, 'Reachy and Reachy Mini are names of Pollen Robotics.'),
+      text.replace(TRADEMARK, 'Reachy Mini is a trademark of Pollen Robotics.'),
+      text.replace(TRADEMARK, 'Reachy and Reachy Mini are trademarks.'),
+    ]) assert.equal(marked(changed), false, `${file} changed to: ${changed.slice(Math.max(0, text.indexOf(TRADEMARK) - 20), text.indexOf(TRADEMARK) + 60)}`);
+  }
+});
+
 const { licenceGuard, namesListProblems, recordingShaped } = await import('../scripts/licence-guard.mjs');
 const tracked = () => execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
 /** The tracked tree with `extra` files added (path: text), read from the worktree otherwise. */
