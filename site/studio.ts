@@ -280,8 +280,11 @@ export function freeId(yours: readonly AvatarDefinition[], d: AvatarDefinition):
 
 export interface Shared {
   avatar?: string; gallery?: string; definition?: AvatarDefinition; colour?: string; doing?: string; material?: Material; problem?: string;
-  /** jacrispy's face on this body (`?on=`, one of JACRISPY_FACE_ON), and his antennas held in this pose (`?antennas=`, one of ANTENNA_POSES). */
-  on?: string; antennas?: string;
+  /**
+   * jacrispy's face on this body (`?on=`, one of JACRISPY_FACE_ON), his antennas held in this pose (`?antennas=`, one
+   * of ANTENNA_POSES), and his mood (`?mood=`, one of his moods).
+   */
+  on?: string; antennas?: string; mood?: string;
 }
 
 /** A finish named in a link or kept in a browser. Anything else is undefined. */
@@ -344,16 +347,18 @@ export function readShare(search: string, doings: readonly string[]): Shared {
   const on = q.get('on')?.trim().toLowerCase(), antennas = q.get('antennas')?.trim().toLowerCase();
   if (on && JACRISPY_FACE_ON.includes(on)) out.on = on;
   if (antennas && Object.hasOwn(ANTENNA_POSES, antennas)) out.antennas = antennas;
+  const mood = q.get('mood')?.trim().toLowerCase();
+  if (mood && Object.hasOwn(JACRISPY_MOODS, mood)) out.mood = mood;
   return out;
 }
 
-/** jacrispy's panel as a link keeps it: his face on another body, and the antenna pose he holds (null for none). */
-export interface JacrispyLook { on: string | null; antennas: string | null }
+/** jacrispy's panel as a link keeps it: his face on another body, the antenna pose he holds and his mood (null for none). */
+export interface JacrispyLook { on: string | null; antennas: string | null; mood?: string | null }
 
 /**
  * A link to this avatar as it is now. A body or a gallery avatar goes by id, one of yours with its definition; its own
- * colour, idle and flat are left out. For jacrispy (head or whole body), `jac` adds his face on another body (`on`)
- * and the antenna pose he holds (`antennas`), when there are any.
+ * colour, idle and flat are left out. For jacrispy (head or whole body), `jac` adds his face on another body (`on`),
+ * the antenna pose he holds (`antennas`) and his mood (`mood`), when there are any.
  */
 export function shareLink(base: string, pick: { id: string; kind: 'body' | 'gallery' | 'yours'; definition?: AvatarDefinition }, colour: string, own: string, doing: string, material: Material = 'flat', jac?: JacrispyLook): string {
   const q = new URLSearchParams();
@@ -368,6 +373,7 @@ export function shareLink(base: string, pick: { id: string; kind: 'body' | 'gall
   if (jac && pick.kind === 'body' && isJacrispyPick(pick.id)) {
     if (jac.on && JACRISPY_FACE_ON.includes(jac.on)) q.set('on', jac.on);
     if (jac.antennas && Object.hasOwn(ANTENNA_POSES, jac.antennas)) q.set('antennas', jac.antennas);
+    if (jac.mood && Object.hasOwn(JACRISPY_MOODS, jac.mood)) q.set('mood', jac.mood);
   }
   return `${base}?${q}`;
 }
@@ -435,7 +441,7 @@ export function holdTurn(rig: Rig, yaw: number | null): void {
 }
 /**
  * His panel: the body his face is on (null: his own head or whole body), and the mood or the antenna pose picked
- * last (one at a time: each holds his antennas where it says). A link and a saved look keep the body and the pose.
+ * last (one at a time: each holds his antennas where it says). A link and a saved look keep all three.
  */
 export interface JacrispyPanel { on: string | null; mood: string | null; pose: string | null }
 export const JACRISPY_PANEL: JacrispyPanel = { on: null, mood: null, pose: null };
@@ -450,9 +456,9 @@ export function jacrispyPanel(p: JacrispyPanel, pick: { body: true } | { on: str
   return { ...p, pose: pick.pose, mood: null };
 }
 /** The panel as a link keeps it. */
-export const panelLook = (p: JacrispyPanel): JacrispyLook => ({ on: p.on, antennas: p.pose });
+export const panelLook = (p: JacrispyPanel): JacrispyLook => ({ on: p.on, antennas: p.pose, mood: p.mood });
 /** The panel a link (or a saved look) to him gives back. */
-export const panelOf = (shared: Shared): JacrispyPanel => ({ on: shared.on ?? null, mood: null, pose: shared.antennas ?? null });
+export const panelOf = (shared: Shared): JacrispyPanel => ({ on: shared.on ?? null, mood: shared.mood ?? null, pose: shared.antennas ?? null });
 
 // ---- A still to download
 

@@ -346,7 +346,8 @@ let chosenTexture = !!shared.material || !!readMaterial(stored.get(MATERIAL_KEY)
   else if (portrait) pg.material = portrait.texture === 'Fur' ? 'short-hair' : 'glossy';
   else if (preset === PERCY_PRESET || !chosenTexture) pg.material = entry(pg.key).finish ?? 'glossy';
   pg.material = materialFor(bodyOf(entry(pg.key).shape), pg.material);
-  // A link to him (or a saved look) may put his face on another body; his antennas' pose is held once he is mounted.
+  // A link to him (or a saved look) may put his face on another body; his mood and antennas' pose are held once he
+  // is mounted.
   if (isJac()) jac = panelOf(shared);
   if (location.search) history.replaceState(history.state, '', location.pathname + location.hash);
 }
@@ -626,10 +627,13 @@ jacSync.push(chips($('[data-jacrispy-on]'), [null, ...JACRISPY_FACE_ON], () => (
 // His antennas stand against the page: a new backdrop, or the dark theme, repaints them.
 backdrop.addEventListener('input', () => { if (isJac()) changed(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (isJac()) changed(); });
-// His antennas held in the pose a link (or a saved look) names.
-if (isJac() && jac.pose) {
-  const [l, r] = ANTENNA_POSES[jac.pose];
-  bot.live.rig.setAntennas(deg(l), deg(r));
+// His mood, and his antennas held in the pose, a link (or a saved look) names.
+if (isJac() && (jac.mood || jac.pose)) {
+  if (jac.mood) jacrispyMood(bot.live.rig, jac.mood as (typeof JACRISPY_MOOD_NAMES)[number]);
+  if (jac.pose) {
+    const [l, r] = ANTENNA_POSES[jac.pose];
+    bot.live.rig.setAntennas(deg(l), deg(r));
+  }
   bot.live.motion();
   writeCode();
 }
@@ -1256,6 +1260,8 @@ function appearanceLink() {
   if (preset && tintExtra) url.searchParams.set('tintExtra', '1');
   if (currentRecipe()?.catalogGloss) url.searchParams.set('catalogFinish', 'glossy');
   url.searchParams.set('material',pg.material);
+  // (It opens on the studio, where it was copied.)
+  url.hash = 'studio';
   return url;
 }
 doButton('link').addEventListener('click', () => {

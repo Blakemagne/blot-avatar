@@ -417,6 +417,7 @@ test('his panel keeps the pose or mood held through a change of body: "out", the
   let q = S.jacrispyPanel(S.JACRISPY_PANEL, { mood: 'sad' });
   for (const pick of [{ body: true }, { on: 'percy' }, { body: true }]) q = S.jacrispyPanel(q, pick);
   assert.deepEqual(q, { on: null, mood: 'sad', pose: null });
+  assert.deepEqual(reopen(link(full, q)), q, 'his whole body, sad');
   // A pose and a mood replace each other: each holds his antennas.
   assert.deepEqual(S.jacrispyPanel(q, { pose: 'droop' }), { on: null, mood: null, pose: 'droop' });
   assert.deepEqual(S.jacrispyPanel(S.jacrispyPanel(q, { pose: 'droop' }), { mood: 'happy' }), { on: null, mood: 'happy', pose: null });
@@ -426,6 +427,19 @@ test('his panel keeps the pose or mood held through a change of body: "out", the
     assert.deepEqual(reopen(link(pick, r)), r, `${pick.id} ${on} ${pose}`);
   }
   assert.deepEqual(reopen(`${base}?avatar=jacrispy&material=glossy`), S.JACRISPY_PANEL, 'an old link: his own head, nothing held');
+});
+
+test('a link to him keeps his mood: the full body, sad, reopens sad; anything else in the key is left out', () => {
+  const base = 'https://example.test/blot-avatar/';
+  const url = new URL(S.shareLink(base, { id: 'jacrispy-full', kind: 'body' }, '#F4F2EC', '#F4F2EC', 'idle', 'glossy', { on: null, antennas: null, mood: 'sad' }));
+  assert.equal(url.searchParams.get('mood'), 'sad');
+  const back = S.readShare(url.search, ['idle']);
+  assert.deepEqual([back.avatar, back.mood, back.antennas, back.on], ['jacrispy-full', 'sad', undefined, undefined]);
+  assert.equal(S.readShare('?avatar=jacrispy&mood=grumpy', ['idle']).mood, undefined, 'not one of his moods');
+  assert.equal(S.readShare('?avatar=jacrispy&mood=LOST', ['idle']).mood, 'lost');
+  // Another avatar's link never carries it.
+  const heart = new URL(S.shareLink(base, { id: 'heart', kind: 'body' }, '#FD690F', '#FD690F', 'idle', 'flat', { on: null, antennas: null, mood: 'sad' }));
+  assert.equal(heart.searchParams.has('mood'), false);
 });
 
 test('the caption under the stage buttons keeps its line when empty, so a mood\'s name moves nothing', async () => {
