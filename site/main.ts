@@ -680,10 +680,9 @@ showMode(preset && appearanceQuery.get('mode') !== 'custom' ? 'mode-preset' : 'm
 showSource(preset && preset !== PERCY_PRESET && !preset.startsWith('catalog/') ? 'source-starters' : 'source-catalog');
 tabs('appearance', (id) => { if (id === 'choose-Shape') marked(); });
 const showPlay = tabs('play');
-// A link to jacrispy (?avatar=jacrispy) opens his panel under play; one that names his mood, a pose or his face on
-// another body opens on it, the chips it sets lit.
+// A link to jacrispy (?avatar=jacrispy) opens his panel under play. (One that names his mood, a pose or his face on
+// another body opens on it: see the end of the page's setup.)
 if (isJac()) showPlay('seg-jacrispy');
-if (isJac() && (jac.on || jac.mood || jac.pose)) showCard('tab-play');
 const showStep = tabs('new');
 tabs('lanes');
 tabs('use');
@@ -1639,6 +1638,9 @@ paint();
 still();
 onMotion(still);
 if (shared.problem) said(calm(shared.problem), true);
+// A link to him that names his mood, a pose or his face on another body opens on his panel, the chips it sets lit.
+// (Here, once the picker is built: showing a tab marks the picked avatar in it.)
+if (isJac() && (jac.on || jac.mood || jac.pose)) showCard('tab-play');
 // From here on, a change to the stage keeps the address up with it (keepAddress).
 addressReady = true;
 keepAddress();
