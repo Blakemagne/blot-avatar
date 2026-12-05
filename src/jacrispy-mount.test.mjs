@@ -213,6 +213,30 @@ test('under reduced motion, "turn away" shows his back at once, head and whole b
   } finally { prefer(false); }
 });
 
+test('under reduced motion, a pose held stays held when the stage size changes, and when his head becomes his whole body', () => {
+  prefer(true);
+  try {
+    const [l, r] = ANTENNA_POSES.droop;
+    const host = new El('div');
+    const m = mount(host, { shape: 'jacrispy', size: 96 });
+    see(host, true);
+    m.live.rig.setAntennas(deg(l), deg(r), 400);
+    m.live.motion();
+    assert.deepEqual(antennaPaths(host), heldPaths(JACRISPY_HEAD, l, r, 96), 'droop, held');
+    const rig = m.live.rig;
+    for (const size of [140, 180, 64]) {
+      m.update({ size });
+      assert.equal(m.live.rig, rig, `the same rig at ${size}`);
+      assert.deepEqual(antennaPaths(host), heldPaths(JACRISPY_HEAD, l, r, size), `droop, still held at ${size} px`);
+    }
+    m.update({ shape: 'jacrispy-full' });
+    assert.deepEqual(antennaPaths(host), heldPaths(JACRISPY_FULL, l, r, 64), 'droop, held on his whole body');
+    m.update({ size: 120 });
+    assert.deepEqual(antennaPaths(host), heldPaths(JACRISPY_FULL, l, r, 120), 'and at a new size there');
+    m.destroy();
+  } finally { prefer(false); }
+});
+
 // ---- Moving (not reduced), his antennas show beside his head when they droop: asleep with a droop held, asleep in
 // a drooped mood, and in those moods awake. What shows of an antenna is the area of its path the body's path does
 // not cover (both as mount wrote them), sampled on a half-pixel grid.

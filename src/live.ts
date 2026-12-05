@@ -363,11 +363,16 @@ export function createLive(p: LiveProps): Live {
       if (!now) return;
       // (Another name for the same body at the same size changes nothing: under reduced motion it would rebuild.)
       if (want.body === shown.body && want.size === shown.size) return;
+      const sameBody = want.body === shown.body;
       shown = { body: want.body, size: want.size };
-      if (reducedMotion()) {
-        // The new rig wears the face and does what the old one was told, so they are there when motion comes back.
+      // (A new size alone keeps the rig as it is, its antennas held and its turn, drawn at the new size.)
+      if (!sameBody && reducedMotion()) {
+        // The new rig wears the face and does what the old one was told, so they are there when motion comes back,
+        // and holds the antennas where the old one held them.
+        const [l, r] = rig.antennasHeld;
         resetRig();
-      } else rig.setBody(want.body);
+        rig.setAntennas(l, r);
+      } else if (!sameBody) rig.setBody(want.body);
       now.draw();
       now.wake();
     },
