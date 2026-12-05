@@ -347,6 +347,8 @@ let chosenTexture = !!shared.material || !!readMaterial(stored.get(MATERIAL_KEY)
   else if (portrait) pg.material = portrait.texture === 'Fur' ? 'short-hair' : 'glossy';
   else if (preset === PERCY_PRESET || !chosenTexture) pg.material = entry(pg.key).finish ?? 'glossy';
   pg.material = materialFor(bodyOf(entry(pg.key).shape), pg.material);
+  // A link to him (or a saved look) may put his face on another body; his antennas' pose is held once he is mounted.
+  if (isJac() && shared.on) jacOn = shared.on;
   if (location.search) history.replaceState(history.state, '', location.pathname + location.hash);
 }
 
@@ -621,6 +623,14 @@ jacSync.push(chips($('[data-jacrispy-on]'), [null, ...JACRISPY_FACE_ON], () => (
 // His antennas stand against the page: a new backdrop, or the dark theme, repaints them.
 backdrop.addEventListener('input', () => { if (isJac()) changed(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (isJac()) changed(); });
+// His antennas held in the pose a link (or a saved look) names.
+if (isJac() && shared.antennas) {
+  const [l, r] = ANTENNA_POSES[shared.antennas];
+  bot.live.rig.setAntennas(deg(l), deg(r));
+  bot.live.motion();
+  jacLast = { pose: shared.antennas };
+  writeCode();
+}
 jacSynced();
 
 // ---- Tabs and menus.
@@ -1232,7 +1242,8 @@ doButton('code').addEventListener('click', async () => {
 doButton('json').addEventListener('click', () => { const e = entry(pg.key); if (e.definition) void copy(json(e.definition), 'no clipboard here: use export instead.'); });
 function appearanceLink() {
   const e = entry(pg.key);
-  const url = new URL(shareLink(location.href.split(/[?#]/)[0], e, pg.color, e.own, pg.activity, pg.material));
+  const jac = isJac() ? { on: jacOn, antennas: jacLast?.pose ?? null } : undefined;
+  const url = new URL(shareLink(location.href.split(/[?#]/)[0], e, pg.color, e.own, pg.activity, pg.material, jac));
   for (const [key,v] of Object.entries(wardrobe)) url.searchParams.set(key,v);
   if (e.finish) url.searchParams.set('color', pg.color);
   if (pg.eyes && studioEyeFill() === pg.eyes) url.searchParams.set('eyeFill', pg.eyes);

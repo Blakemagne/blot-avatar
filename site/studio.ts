@@ -278,7 +278,11 @@ export function freeId(yours: readonly AvatarDefinition[], d: AvatarDefinition):
 //   &def=…                a whole definition as base64url JSON (or JSON as it is): checked like an import, then added to yours
 //   &material=fluffy      its finish (flat, glossy, short-hair or long-hair; fluffy selects the original coat); a link without one leaves the finish the visitor chose
 
-export interface Shared { avatar?: string; gallery?: string; definition?: AvatarDefinition; colour?: string; doing?: string; material?: Material; problem?: string }
+export interface Shared {
+  avatar?: string; gallery?: string; definition?: AvatarDefinition; colour?: string; doing?: string; material?: Material; problem?: string;
+  /** jacrispy's face on this body (`?on=`, one of JACRISPY_FACE_ON), and his antennas held in this pose (`?antennas=`, one of ANTENNA_POSES). */
+  on?: string; antennas?: string;
+}
 
 /** A finish named in a link or kept in a browser. Anything else is undefined. */
 export function readMaterial(v: string | null | undefined): Material | undefined {
@@ -337,11 +341,21 @@ export function readShare(search: string, doings: readonly string[]): Shared {
   if (doing && doings.includes(doing)) out.doing = doing;
   const material = readMaterial(q.get('material'));
   if (material) out.material = material;
+  const on = q.get('on')?.trim().toLowerCase(), antennas = q.get('antennas')?.trim().toLowerCase();
+  if (on && JACRISPY_FACE_ON.includes(on)) out.on = on;
+  if (antennas && Object.hasOwn(ANTENNA_POSES, antennas)) out.antennas = antennas;
   return out;
 }
 
-/** A link to this avatar as it is now. A body or a gallery avatar goes by id, one of yours with its definition; its own colour, idle and flat are left out. */
-export function shareLink(base: string, pick: { id: string; kind: 'body' | 'gallery' | 'yours'; definition?: AvatarDefinition }, colour: string, own: string, doing: string, material: Material = 'flat'): string {
+/** jacrispy's panel as a link keeps it: his face on another body, and the antenna pose he holds (null for none). */
+export interface JacrispyLook { on: string | null; antennas: string | null }
+
+/**
+ * A link to this avatar as it is now. A body or a gallery avatar goes by id, one of yours with its definition; its own
+ * colour, idle and flat are left out. For jacrispy (head or whole body), `jac` adds his face on another body (`on`)
+ * and the antenna pose he holds (`antennas`), when there are any.
+ */
+export function shareLink(base: string, pick: { id: string; kind: 'body' | 'gallery' | 'yours'; definition?: AvatarDefinition }, colour: string, own: string, doing: string, material: Material = 'flat', jac?: JacrispyLook): string {
   const q = new URLSearchParams();
   if (pick.kind === 'yours' && pick.definition) q.set('def', encodeDefinition(pick.definition));
   else q.set(pick.kind === 'gallery' ? 'gallery' : 'avatar', pick.id);
@@ -351,6 +365,10 @@ export function shareLink(base: string, pick: { id: string; kind: 'body' | 'gall
   }
   if (doing !== 'idle') q.set('doing', doing);
   if (material !== 'flat') q.set('material', material);
+  if (jac && pick.kind === 'body' && isJacrispyPick(pick.id)) {
+    if (jac.on && JACRISPY_FACE_ON.includes(jac.on)) q.set('on', jac.on);
+    if (jac.antennas && Object.hasOwn(ANTENNA_POSES, jac.antennas)) q.set('antennas', jac.antennas);
+  }
   return `${base}?${q}`;
 }
 

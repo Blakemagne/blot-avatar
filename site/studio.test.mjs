@@ -367,3 +367,46 @@ test('on the stage at 358, 390, 430 and 1280 px wide, every pose of his antennas
     assert.equal(S.stageFit(body, wanted, width, height).size, Math.min(wanted, width / 1.5, height / 1.65) / S.studioBodyFrame(body).span, body.id);
   assert.equal(S.roomFor(head), head.room, 'his head\'s room is the least that holds every pose (to 0.05)');
 });
+
+// ---- jacrispy in a link and a saved look: his head or whole body, his face on another body, the pose he holds
+
+test('a link to him keeps his head or whole body, his face on another body and his antenna pose, and reads them back', () => {
+  const base = 'https://example.test/blot-avatar/';
+  const head = { id: 'jacrispy', kind: 'body' }, full = { id: 'jacrispy-full', kind: 'body' };
+  const trip = (pick, jac, colour = '#F4F2EC') => S.readShare(new URL(S.shareLink(base, pick, colour, '#F4F2EC', 'idle', 'glossy', jac)).search, ['idle', 'thinking']);
+  // His head, and his whole body.
+  let back = trip(head, { on: null, antennas: null });
+  assert.equal(back.avatar, 'jacrispy'); assert.equal(back.on, undefined); assert.equal(back.antennas, undefined);
+  back = trip(full, { on: null, antennas: null });
+  assert.equal(back.avatar, 'jacrispy-full');
+  // His face on the heart.
+  back = trip(head, { on: 'heart', antennas: null });
+  assert.deepEqual([back.avatar, back.on, back.antennas], ['jacrispy', 'heart', undefined]);
+  assert.equal(S.jacrispyWear(back.avatar === 'jacrispy-full', back.on).shape, 'heart', 'and the stage wears his face on the heart');
+  // A pose he holds, on his head, his whole body and his face on Percy.
+  for (const [pick, on] of [[head, null], [full, null], [head, 'percy']]) for (const antennas of ['out', 'droop', 'cross']) {
+    back = trip(pick, { on, antennas }, '#FD690F');
+    assert.deepEqual([back.avatar, back.on, back.antennas, back.colour], [pick.id, on ?? undefined, antennas, '#FD690F'], `${pick.id} ${on} ${antennas}`);
+  }
+  // An old link, without the keys: his own head, as before.
+  back = S.readShare('?avatar=jacrispy&material=glossy', ['idle']);
+  assert.deepEqual([back.avatar, back.on, back.antennas, back.material], ['jacrispy', undefined, undefined, 'glossy']);
+  // Anything else in the keys is left out, and another avatar's link never carries them.
+  back = S.readShare('?avatar=jacrispy&on=toaster&antennas=sideways', ['idle']);
+  assert.deepEqual([back.on, back.antennas], [undefined, undefined]);
+  const other = new URL(S.shareLink(base, { id: 'heart', kind: 'body' }, '#FD690F', '#FD690F', 'idle', 'flat', { on: 'blob', antennas: 'out' }));
+  assert.equal(other.searchParams.has('on') || other.searchParams.has('antennas'), false);
+});
+
+test('the copy link and Save Look carry his panel, and a link or saved look to him puts it back', async () => {
+  const { readFileSync } = await import('node:fs');
+  const main = readFileSync(new URL('./main.ts', import.meta.url), 'utf8');
+  // Both buttons write appearanceLink(), which hands shareLink his face on and his pose.
+  assert.match(main, /const jac = isJac\(\) \? \{ on: jacOn, antennas: jacLast\?\.pose \?\? null \} : undefined;\n\s+const url = new URL\(shareLink\(.*pg\.material, jac\)\);/);
+  assert.match(main, /doButton\('link'\)[\s\S]{0,80}appearanceLink\(\)\.href/);
+  assert.match(main, /stored\.set\('blot-avatar:saved-look', appearanceLink\(\)\.search\)/);
+  // A link (location.search) or the saved look is read once, as the page opens.
+  assert.match(main, /const initialQuery = location\.search \|\| stored\.get\('blot-avatar:saved-look'\)/);
+  assert.match(main, /if \(isJac\(\) && shared\.on\) jacOn = shared\.on;/);
+  assert.match(main, /if \(isJac\(\) && shared\.antennas\) \{\n\s+const \[l, r\] = ANTENNA_POSES\[shared\.antennas\];\n\s+bot\.live\.rig\.setAntennas\(deg\(l\), deg\(r\)\);/);
+});
