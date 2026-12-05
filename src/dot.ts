@@ -1,4 +1,6 @@
 import { bodyOf, type Shape } from './still';
+import { bodyFor } from './engine/bodies/index';
+import { isJacrispy, jacrispyRefuses } from './engine/bodies/jacrispy';
 import { dotRendering } from './dot-rendering';
 import { enableDotRenderer } from './engine/dot-renderer-registry';
 import { matteCatalog } from './dot-catalog-data';
@@ -56,9 +58,19 @@ export type AvatarParts = Partial<Pick<DotStyle, 'eyes' | 'glasses' | 'extra' | 
 
 /** Fit the builder wardrobe to a built-in body, gallery outline, or imported shape. */
 export function avatarParts(wearer: Shape | Body, parts: AvatarParts = {}) {
-  enableDotRenderer(dotRendering);
   const custom = typeof wearer === 'object' && 'pieces' in wearer;
   const shape = custom ? wearer.id : wearer;
+  // jacrispy wears nothing: his antennas stand where a hat would sit and his lenses are his eyes. Each part asked
+  // of him is refused here, before any renderer is set up; asked for none, he is as he is.
+  const own = custom ? wearer as Body : typeof shape === 'string' ? bodyFor(shape) : undefined;
+  if (own && isJacrispy(own)) {
+    for (const key of ['extra', 'glasses', 'eyes'] as const) {
+      const value = parts[key];
+      if (value !== undefined && value !== 'None') throw new Error(jacrispyRefuses(String(value), key));
+    }
+    return { shape, body: own };
+  }
+  enableDotRenderer(dotRendering);
   const prior = custom ? wearer.dotStyle : undefined;
   const source = custom ? wardrobeSources.get(wearer) ?? wearer.wardrobeHost ?? wearer : bodyOf(shape);
   const eyes = source === bodyOf('percy') ? undefined : parts.eyes ?? (prior?.originalEyes ? undefined : prior?.eyes);

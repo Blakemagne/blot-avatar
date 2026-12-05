@@ -11,7 +11,7 @@
   "homepage": "https://blakemagne.github.io/blot-avatar/",
   "keywords": ["avatar", "svg", "animation", "mascot", "3d"],
   "engines": { "node": ">=22" },
-  "files": ["src", "!src/**/*.test.mjs", "!src/engine/bodies/flat.mjs", "README.md", "docs/CONSUMING.md", "LICENSE", "THIRD_PARTY_NOTICES.md"],
+  "files": ["src", "!src/**/*.test.mjs", "!src/engine/bodies/flat.mjs", "README.md", "docs/CONSUMING.md", "docs/jacrispy.md", "LICENSE", "THIRD_PARTY_NOTICES.md"],
   "exports": {
     ".": "./src/index.ts",
     "./engine": "./src/core.ts",
@@ -19,6 +19,7 @@
     "./react": "./src/react.ts",
     "./mount": "./src/mount.ts",
     "./percy": "./src/percy.ts",
+    "./jacrispy": "./src/jacrispy.ts",
     "./bodies": "./src/engine/bodies/index.ts",
     "./package.json": "./package.json"
   },

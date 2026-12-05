@@ -18,3 +18,4 @@ export { DOT_PICKER_SHAPES, DOT_SHAPES } from './dot-shapes';
 export { BOT_COLOURS, DOT_COLOURS, DOT_EXTRA_COLOURS } from './palette';
 export { GALLERY, galleryAvatar, galleryColour, type GalleryAvatar } from './gallery';
 export { PERCY, PERCY_COLOUR, PERCY_MATERIAL, percyPortrait } from './percy';
+export * from './jacrispy';

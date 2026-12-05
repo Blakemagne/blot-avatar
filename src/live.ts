@@ -7,6 +7,7 @@ import { drawAvatar, type Drawing } from './engine/draw';
 import { ACTIVITY_FACES, FACES, faceFor } from './engine/faces';
 import { Rig, type RigState } from './engine/rig';
 import { bodyOf, stillState, type Shape } from './still';
+import { isJacrispy } from './engine/bodies/jacrispy';
 import { onFrame, onSeen, pointer, reducedMotion, watchPointer } from './ticker';
 
 export interface LiveProps {
@@ -173,6 +174,8 @@ export function lookWithin(size: number, dx: number, dy: number, reach: Reach, f
 
 /** Resolve saved and requested finishes to a material the wearer supports. */
 export function materialFor(body: Body, material: Material = 'flat'): Material {
+  // jacrispy is plastic: every finish asked of his own body is shown glossy (none grows a coat on him).
+  if (isJacrispy(body.wardrobeHost ?? body)) return 'glossy';
   if ((body.wardrobeHost ?? body) !== bodyOf('percy')) return material;
   return material === 'flat' || material === 'glossy' ? 'glossy' : 'short-hair';
 }
@@ -182,6 +185,15 @@ export function paintedMaterial(props: LiveProps): Material | undefined {
   const finish = materialFor(props.body ?? bodyOf(props.shape), props.material);
   if (finish !== 'flat') return finish;
   return props.body?.dotStyle ? 'flat' : undefined;
+}
+
+/**
+ * The colours a body brings of its own (Body.colour, Body.eyeFill), for the props given: what a renderer draws it in
+ * when it is given no colour or eye colour. A colour or eye colour given wins.
+ */
+export function ownColours(props: Pick<LiveProps, 'shape' | 'body'>): { colour?: string; eyeFill?: string } {
+  const b = props.body ?? bodyOf(props.shape);
+  return { colour: b.colour, eyeFill: b.eyeFill };
 }
 
 const COAT = { coat: true } as const;

@@ -20,6 +20,7 @@ export { coatable } from './coat/renderer';
 export { DOT_PICKER_SHAPES, DOT_SHAPES } from './dot-shapes';
 export { BOT_COLOURS, DOT_COLOURS, DOT_EXTRA_COLOURS } from './palette';
 export { GALLERY, galleryAvatar, galleryColour, type GalleryAvatar } from './gallery';
+export * from './jacrispy';
 export { writeLayers, type Paint } from './layers';
 export { ULTRA_INK, ULTRA_LAVENDER, ULTRA_PALETTE, eyeInk, furShown, paintSkin, skinMarkup, skinPaint, ultraId } from './ultra';
 

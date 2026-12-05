@@ -5,7 +5,7 @@ import { glossyFill } from './gloss';
 import { coatLayer, type CoatLayer } from './coat/layer';
 import { VIEW_BOX, colours, type Drawing } from './engine/draw';
 import { clipEyes, writeLayers, type Paint } from './layers';
-import { createLive, paintedMaterial, type Live, type LiveProps, type Material } from './live';
+import { createLive, ownColours, paintedMaterial, type Live, type LiveProps, type Material } from './live';
 import { glowFilter, paintEffects, type FxPaint } from './paint';
 import { svgBox, type Shape } from './still';
 import { onMotion, reducedMotion } from './ticker';
@@ -161,8 +161,9 @@ export function mount(host: HTMLElement, o: MountOptions): Mounted {
     if (split) split.below.style.filter = split.canvas.style.filter = glow;
   };
   const colour = (): FxPaint => {
-    const c = colours(opts.color ?? '#FD690F', opts.body);
-    return { fill: opts.fill ?? c.fill, eyeFill: opts.eyeFill ?? c.eyeFill, accent: opts.accent };
+    // (A body with colours of its own, as jacrispy has, is drawn in them when it is given none.)
+    const own = ownColours(opts), c = colours(opts.color ?? own.colour ?? '#FD690F', opts.body);
+    return { fill: opts.fill ?? c.fill, eyeFill: opts.eyeFill ?? own.eyeFill ?? c.eyeFill, accent: opts.accent };
   };
   let last = live.first;
   let gloss: ReturnType<typeof glossyFill> | null = null;

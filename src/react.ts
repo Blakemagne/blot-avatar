@@ -5,7 +5,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { coatLayer, type CoatLayer } from './coat/layer';
 import { glossyFill } from './gloss';
 import { clipEyes, writeLayers, type Paint } from './layers';
-import { createLive, paintedMaterial, type Live, type LiveProps } from './live';
+import { createLive, ownColours, paintedMaterial, type Live, type LiveProps } from './live';
 import type { Drawing } from './engine/draw';
 import { glowFilter, paintEffects, type FxPaint } from './paint';
 import { bodyOf } from './still';
@@ -27,6 +27,8 @@ import { eyeInk, furShown, paintSkin, skinPaint, ultraId } from './ultra';
  * the first svg holds `fx[0]` and `layers[0]`, the second the body path, `layers[1]`, the eyes and `fx[1]`. The
  * canvas is placed and shown when a coat is painted; until then, and where none can be, the body is flat.
  * An omitted canvas leaves the schematic SVG fallback visible.
+ * `own` is the colour and eye colour the body brings of its own (jacrispy's white shell and smoked glass): fill the
+ * body path and the eyes with them when you have none of your own.
  * For `ultra`, put `skin` on an empty <g> right after the body path (before `layers[1]`) and pass `fxPaint`: the
  * frame loop paints the rainbow, its sheen and its rim there, its halo and twinkles in `fx`, and the eyes go
  * toward dark ink (an inline fill on the eye paths while powered, taken off after). Over a coat the rainbow tints
@@ -156,5 +158,5 @@ export function useLiveAvatar(p: LiveProps & { paint?: Paint; fxPaint?: FxPaint 
     if (d) writeLayers(under.current, over.current, d, paint.current, layer.current?.showing);
   }, [JSON.stringify(p.paint ?? null)]);
 
-  return { host, paths: [body, left, right] as const, layers: [under, over] as const, fx: [back, front] as const, skin, coat, first: live.first, reduced, live };
+  return { host, paths: [body, left, right] as const, layers: [under, over] as const, fx: [back, front] as const, skin, coat, first: live.first, reduced, live, own: ownColours(p) };
 }
