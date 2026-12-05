@@ -591,6 +591,7 @@ function jacTurn(yaw: number | null): void {
   holdTurn(bot.live.rig, yaw);
   bot.live.motion();
   jacSynced();
+  writeCode();
 }
 jacSync.push(chips($('[data-jacrispy-turn]'), TURNS, () => (isJac() ? turnChip(jacYaw, jac.on) : null),
   (v) => jacTurn(v === 'turn away' ? TURNED_AWAY : null)));
@@ -612,7 +613,7 @@ jacSync.push(chips($('[data-jacrispy-turn]'), TURNS, () => (isJac() ? turnChip(j
     bot.live.motion();
     jacSynced();
   });
-  const end = (e: PointerEvent): void => { if (drag?.id === e.pointerId) { dragged = drag.moved; drag = null; } };
+  const end = (e: PointerEvent): void => { if (drag?.id === e.pointerId) { dragged = drag.moved; drag = null; if (dragged) writeCode(); } };
   stage.addEventListener('pointerup', end);
   stage.addEventListener('pointercancel', end);
   stage.addEventListener('click', (e) => { if (dragged) { dragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
@@ -1503,6 +1504,10 @@ function writeCode(): void {
   if (him && jac.pose) {
     const [l, r] = ANTENNA_POSES[jac.pose];
     text += `\n// his antennas, ${jac.pose}: degrees outward, the viewer's left and right\nbot.live.rig.setAntennas(${l} * Math.PI / 180, ${r} * Math.PI / 180, 400);\n`;
+  }
+  if (him && !jac.on && jacYaw !== null) {
+    const turn = Number(((jacYaw * 180) / Math.PI).toFixed(1));
+    text += `\n// turned ${turn} degrees round, and held there\nbot.live.rig.rest({ yaw: ${turn} * Math.PI / 180, pitch: 0, roll: 0 });\n`;
   }
   $('[data-code]').textContent = text;
   keepAddress();
