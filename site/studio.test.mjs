@@ -410,3 +410,14 @@ test('the copy link and Save Look carry his panel, and a link or saved look to h
   assert.match(main, /if \(isJac\(\) && shared\.on\) jacOn = shared\.on;/);
   assert.match(main, /if \(isJac\(\) && shared\.antennas\) \{\n\s+const \[l, r\] = ANTENNA_POSES\[shared\.antennas\];\n\s+bot\.live\.rig\.setAntennas\(deg\(l\), deg\(r\)\);/);
 });
+
+test('the caption under the stage buttons keeps its line when empty, so a mood\'s name moves nothing', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /\.action-said:empty\s*\{[^}]*display:\s*none/, 'not taken out of the layout while empty');
+  const rule = css.match(/\.action-said\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(rule, /min-height:\s*1\.5em/);
+  assert.match(rule, /flex-basis:\s*100%/, 'a line of its own, there before it says anything');
+  assert.doesNotMatch(rule, /display:\s*none|visibility:\s*hidden/);
+  assert.match(readFileSync(new URL('./index.html', import.meta.url), 'utf8'), /<span class="action-said" data-said role="status"><\/span>/);
+});

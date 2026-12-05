@@ -140,8 +140,8 @@ h2 { font-size: 19px; margin-bottom: 4px; }
 .stage-avatar { cursor: pointer; }
 .stage-col > .sub { justify-content: center; margin-top: 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
-.action-said:empty { display: none; }
-.action-said { flex-basis: 100%; text-align: center; font-size: 14px; color: var(--muted); min-height: 1.5em; overflow-wrap: anywhere; }
+/* The caption's line is kept, empty or not, so a mood's name coming and going moves nothing under the stage. */
+.action-said { flex-basis: 100%; text-align: center; font-size: 14px; line-height: 1.5; color: var(--muted); min-height: 1.5em; overflow-wrap: anywhere; }
 
 .menu { position: relative; }
 .menu-list {
