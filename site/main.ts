@@ -679,8 +679,10 @@ showMode(preset && appearanceQuery.get('mode') !== 'custom' ? 'mode-preset' : 'm
 showSource(preset && preset !== PERCY_PRESET && !preset.startsWith('catalog/') ? 'source-starters' : 'source-catalog');
 tabs('appearance', (id) => { if (id === 'choose-Shape') marked(); });
 const showPlay = tabs('play');
-// A link to jacrispy (?avatar=jacrispy) opens his panel under play.
+// A link to jacrispy (?avatar=jacrispy) opens his panel under play; one that names his mood, a pose or his face on
+// another body opens on it, the chips it sets lit.
 if (isJac()) showPlay('seg-jacrispy');
+if (isJac() && (jac.on || jac.mood || jac.pose)) showCard('tab-play');
 const showStep = tabs('new');
 tabs('lanes');
 tabs('use');
