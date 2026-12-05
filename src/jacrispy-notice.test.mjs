@@ -88,6 +88,29 @@ test('the guard rejects a recording added as assets/yes1.json, and any recording
   assert.equal(recordingShaped(read('src/jacrispy-recordings.json')), false);
 });
 
+test('the guard reads all of a JSON file: a recording key after 50 ordinary entries, or nested deep, is still found', () => {
+  // An allowed file whose first 50 samples are ordinary, and whose 51st (or 500th) carries a recording's frame.
+  const ordinary = (n) => Array.from({ length: n }, (_, i) => ({ id: i, value: i / 10, label: `sample ${i}` }));
+  const deep = (levels, leaf) => { let v = leaf; for (let i = 0; i < levels; i++) v = { next: v }; return v; };
+  const cases = [
+    ['golden/session.json', [...ordinary(50), { set_target_data: [] }]],
+    ['golden/long.json', [...ordinary(499), { body_yaw: 0 }]],
+    ['golden/pair.json', { samples: [...ordinary(80), { time: 1 }, ...ordinary(30), { antennas: [0, 0] }] }],
+    ['golden/deep.json', deep(7, { set_target_data: [] })],
+    ['golden/deeper.json', deep(40, [...ordinary(60), { body_yaw: 0 }])],
+    ['tsconfig.moves.json', { compilerOptions: {}, extra: [...ordinary(55), deep(9, { set_target_data: [] })] }],
+  ];
+  for (const [path, value] of cases) {
+    const [f, r] = withFiles({ [path]: JSON.stringify(value) });
+    assert.deepEqual(licenceGuard(f, r), [`${path}: holds a move recording's shape`], path);
+  }
+  // As long or as deep but holding no recording key: allowed.
+  for (const [path, value] of [['golden/ok-long.json', ordinary(600)], ['golden/ok-deep.json', deep(40, ordinary(60))]]) {
+    const [f, r] = withFiles({ [path]: JSON.stringify(value) });
+    assert.deepEqual(licenceGuard(f, r), [], path);
+  }
+});
+
 test('the guard rejects any tracked JSON outside the allow-list, and allows only its entries', () => {
   for (const path of ['docs/data.json', 'src/engine/bodies/jacrispy-head.json', 'site/moods.json', 'assets/a.JSON', 'golden.json'])
     { const [f, r] = withFiles({ [path]: '{"ok":true}' }); assert.deepEqual(licenceGuard(f, r), [`${path}: JSON outside the allow-list`], path); }

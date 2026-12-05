@@ -22,11 +22,15 @@ export const NAMES_LIST = 'src/jacrispy-recordings.json';
 const RECORDING_KEY = /^(set_target_data|body_yaw|head_pose|antennas|antenna_positions|head|timestamps?|time|frames|check_collision)$/;
 const NAMES_META = new Set(['library', 'revision', 'licence', 'what']);
 
-/** The keys anywhere in a parsed JSON value. */
-function keysOf(value, into = new Set(), depth = 0) {
-  if (depth > 6 || value === null || typeof value !== 'object') return into;
-  if (Array.isArray(value)) { for (const v of value.slice(0, 50)) keysOf(v, into, depth + 1); return into; }
-  for (const [k, v] of Object.entries(value)) { into.add(k); keysOf(v, into, depth + 1); }
+/** The keys anywhere in a parsed JSON value: every entry of every array and object, however long or deep. */
+export function keysOf(value) {
+  const into = new Set(), todo = [value];
+  while (todo.length) {
+    const v = todo.pop();
+    if (v === null || typeof v !== 'object') continue;
+    if (Array.isArray(v)) { for (const x of v) todo.push(x); continue; }
+    for (const [k, x] of Object.entries(v)) { into.add(k); todo.push(x); }
+  }
   return into;
 }
 
