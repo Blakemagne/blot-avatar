@@ -174,6 +174,8 @@ const SPEAK_SWAY = deg(2), SPEAK_SWAY_MS = 2300;
  */
 export const ANT_SWAY = deg(5), ANT_SWAY_MS = 4000;
 const ANT_THINK = deg(22), ANT_WORK = deg(-9), ANT_WAIT = deg(10), ANT_SPEAK = deg(12);
+/** Asleep they hang down beside the head (a robot dozing off lets them fall 120 to 145 degrees; here as far as they still show). */
+const ANT_SLEEP = deg(110);
 /** A figure's own turning, in radians per ms. (The dots' is the pace of their pulse: once along the row every 1.5 s.) */
 const SPIN: Record<Form, number> = { ring: TAU / 1000, orbit: TAU / 1400, radar: TAU / 1900, progress: 0, dots: TAU / 1500 };
 
@@ -389,12 +391,14 @@ export class Rig {
     this.blinkIn = this.between(1200, 4500);
     this.driftIn = this.between(1800, 4500);
     if (opts.body) this.state.body = opts.body;
-    if (opts.clips) checkClips(opts.clips);
-    const clips: Readonly<Record<string, Clip>> = opts.clips ? { ...CLIPS, ...opts.clips } : CLIPS;
+    // (A body's own moves, Body.clips, are known as the extra ones are; the extra ones win on a clash of names.)
+    const extra = opts.body?.clips ? { ...opts.body.clips, ...opts.clips } : opts.clips;
+    if (extra) checkClips(extra);
+    const clips: Readonly<Record<string, Clip>> = extra ? { ...CLIPS, ...extra } : CLIPS;
     this.clips = clips;
     // (The rig's own first, then the extra ones in their own order: an object would list a name like "2" before all others.)
-    const names = opts.clips ? [...Object.keys(CLIPS), ...Object.keys(opts.clips)] : Object.keys(CLIPS);
-    this.pokes = opts.clips ? names.filter((k) => clips[k].lane === 'poke') : POKES;
+    const names = extra ? [...Object.keys(CLIPS), ...Object.keys(extra)] : Object.keys(CLIPS);
+    this.pokes = extra ? names.filter((k) => clips[k].lane === 'poke') : POKES;
     this.cueNames = names.filter((k) => clips[k].lane === 'cue');
     this.cueing = this.cueNames.map(() => null);
     const r = this;
@@ -652,6 +656,18 @@ export class Rig {
     return false;
   }
 
+  /** Know a body's own moves (Body.clips) from now on, besides the ones it knows; a name it knows keeps its move. */
+  private learn(more: Readonly<Record<string, Clip>>): void {
+    const fresh = Object.keys(more).filter((k) => !Object.hasOwn(this.clips, k));
+    if (!fresh.length) return;
+    const add = Object.fromEntries(fresh.map((k) => [k, more[k]]));
+    checkClips(add);
+    this.clips = { ...this.clips, ...add };
+    const pokes = fresh.filter((k) => add[k].lane === 'poke'), cues = fresh.filter((k) => add[k].lane === 'cue');
+    if (pokes.length) this.pokes = [...this.pokes, ...pokes];
+    if (cues.length) { this.cueNames = [...this.cueNames, ...cues]; this.cueing.push(...cues.map(() => null)); }
+  }
+
   /**
    * Change shape: the outline morphs from the body on screen to this one, the eyes shrink to dots part way,
    * the new body lands with a soft tilt, then it blinks. A change during a change starts from the in-between.
@@ -659,6 +675,7 @@ export class Rig {
   setBody(body: Body): void {
     this.visiting = null;
     if (body === this.state.body) return;
+    if (body.clips) this.learn(body.clips);
     // A wardrobe edit on settled geometry keeps its pose and any landing already in flight.
     if ((body.dotStyle || this.state.body?.dotStyle) && body.pieces === this.state.body?.pieces && !this.state.morph) {
       this.state.body = body;
@@ -1154,6 +1171,7 @@ export class Rig {
     let l = this.held[0], r = this.held[1];
     if (act === 'thinking') { l += this.side < 0 ? ANT_THINK : -ANT_THINK / 3; r += this.side > 0 ? ANT_THINK : -ANT_THINK / 3; }
     else if (act === 'working') { l += ANT_WORK; r += ANT_WORK; }
+    else if (act === 'sleeping') { l += ANT_SLEEP; r += ANT_SLEEP; }
     // (The first frame with antennas puts them where they are sent, still: a body that arrives with them does not swing in.)
     if (!s.antennas) { this.antL.set(l); this.antR.set(r); } else { this.antL.aim(l); this.antR.aim(r); }
     this.antL.step(dt); this.antR.step(dt);

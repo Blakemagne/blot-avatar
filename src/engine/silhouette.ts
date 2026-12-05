@@ -6,7 +6,7 @@
 // one path with the default nonzero fill is their union.
 
 import { prepare, type Body, type Solid } from './body';
-import { D, project, type Mat3 } from './math';
+import { D, project, rotation, type Mat3 } from './math';
 
 const tables = new Map<number, Float64Array>();
 function circle(k: number): Float64Array {
@@ -171,4 +171,13 @@ export function toPath(polys: ArrayLike<number>[], scale: number, mid: number): 
     d += 'Z';
   }
   return d;
+}
+
+const UPRIGHT: Mat3 = new Float64Array(9);
+/**
+ * The outline of what a body stands on (Body.stand), for a pose whose rotation is R: turned as R turns it about
+ * the vertical (its yaw), never pitched or rolled.
+ */
+export function standOf(stand: Solid, R: Mat3, k: number): Float64Array[] {
+  return silhouette(stand, rotation({ yaw: Math.atan2(-R[6], R[8]), pitch: 0, roll: 0 }, UPRIGHT), k);
 }

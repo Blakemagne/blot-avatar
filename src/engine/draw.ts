@@ -13,7 +13,7 @@ import { disc, fxParts, type FxFrame, type FxPart, type FxRole } from './fx';
 import { area, bounds, cameraInBody, project, rotation, type Mat3 } from './math';
 import { COAT_FADE, COAT_SWAP, coatsAt, isMix, leaf, mix, polar, profile, radial, rays, round, type Source } from './morph';
 import type { RigState } from './rig';
-import { silhouette, toPath } from './silhouette';
+import { silhouette, standOf, toPath } from './silhouette';
 
 /** The drawing box: 55.2 units across with the body's unit box in its middle 36, as the flat avatars had. */
 export const VIEW = 55.2;
@@ -364,6 +364,8 @@ function compose(given: Body, state: RigState, size: number, coat = false): { co
     R[2] *= depthScale; R[5] *= depthScale; R[8] *= depthScale;
   }
   const own = silhouette(body, R, d.rim, depthScale);
+  // What the body stands on (Body.stand): in the outline, turned only as the pose turns it about the vertical.
+  if (body.stand) own.push(...standOf(body.stand, R, d.rim));
   const morph = state.morph, fig = state.figure && state.figure.k > 0 ? state.figure : null;
   let outline: Float64Array[] = own, eyes: [Float64Array[], Float64Array[]];
   let wearer = body, fence: ArrayLike<number>[] = own;

@@ -183,6 +183,18 @@ export interface Body {
   backDetails?: readonly (Solid & { paint: string })[];
   /** The body's own colours for its antennas and decals, by key. A renderer may paint any key over. */
   paint?: Readonly<Record<string, string>>;
+  /**
+   * What it stands on, when the rest of it is a head that moves over a base that does not (a robot's round
+   * body): pieces drawn as part of the body's outline, turned by the pose's yaw only, never pitched or rolled.
+   * Keep it round about the vertical axis, so a turn of the head over it reads as the whole turning.
+   */
+  stand?: Solid;
+  /** The colour a renderer draws it in when it is given none ('#rrggbb'). */
+  colour?: string;
+  /** The colour a renderer draws its eyes in when it is given none: a lens's glass, whatever the body's colour. */
+  eyeFill?: string;
+  /** Its own moves: a rig given this body knows them as it knows RigOptions.clips (those win on a clash of names). */
+  clips?: Readonly<Record<string, import('./clips').Clip>>;
 }
 
 /** Dots use a short cursor turn. A Blot body keeps its original range when dressed. */

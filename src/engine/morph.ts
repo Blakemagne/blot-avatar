@@ -9,7 +9,7 @@
 import type { Body } from './body';
 import { smooth } from './ease';
 import type { Mat3 } from './math';
-import { silhouette } from './silhouette';
+import { silhouette, standOf } from './silhouette';
 
 /**
  * A change of shape caught part way: so much of one body, so much of another (the shares add up to 1).
@@ -117,11 +117,14 @@ export function radial(polys: ArrayLike<number>[], n: number, out: Float64Array 
 }
 
 /** The outline of a source for a pose, as n distances. `rim` is how finely each sphere is traced. */
+/** A body's outline as drawn: its pieces, and what it stands on if anything. */
+const outlineOf = (b: Body, R: Mat3, rim: number): Float64Array[] => (b.stand ? [...silhouette(b, R, rim), ...standOf(b.stand, R, rim)] : silhouette(b, R, rim));
+
 export function profile(src: Source, R: Mat3, rim: number, n: number): Float64Array {
-  if (!isMix(src)) return radial(silhouette(src, R, rim), n);
+  if (!isMix(src)) return radial(outlineOf(src, R, rim), n);
   const out = new Float64Array(n), one = new Float64Array(n);
   for (const p of src.parts) {
-    radial(silhouette(p.body, R, rim), n, one);
+    radial(outlineOf(p.body, R, rim), n, one);
     for (let i = 0; i < n; i++) out[i] += one[i] * p.share;
   }
   return out;
