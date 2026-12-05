@@ -18,7 +18,7 @@ import { colorPicker, contrast } from './picker';
 import PROMPT from './prompt.md';
 import portraitSheet from './portraits.json';
 import {
-  JACRISPY_FACE_ON, JACRISPY_PICKS, isJacrispyPick, jacrispyInk, jacrispyWear,
+  JACRISPY_FACE_ON, JACRISPY_PICKS, TURNED_AWAY, dragTurn, holdTurn, isJacrispyPick, jacrispyInk, jacrispyWear, stageTurns,
   AGENTS, designBrief, percyPaint, studioBodyFrame, freeId, isAgent, parseImport, percyPartPreview, eyePreview, readColour, readMaterial, readShare, repairBrief, reviveYours, shareLink, stillSvg, type Agent,
 } from './studio';
 
@@ -245,6 +245,8 @@ const isJac = (key = pg.key): boolean => { const e = entry(key); return e.kind =
 let jacOn: string | null = null;
 /** The last of his moods or antenna poses played from his panel, for the code beside the stage. */
 let jacLast: { mood?: string; pose?: string } | null = null;
+/** How far he is turned round and held (the panel's "turn away", or a drag on the stage); null facing front. */
+let jacYaw: number | null = null;
 const initialQuery = location.search || stored.get('blot-avatar:saved-look') || '';
 const appearanceQuery = new URLSearchParams(initialQuery);
 pg.eyes = readColour(appearanceQuery.get('eyeFill')) ?? null;
@@ -428,10 +430,19 @@ function chips(box: HTMLElement, values: readonly (string | null)[], now: () => 
 }
 
 function changed(resetPose = false): void {
-  bot.update(stageOptions());
+  const options = stageOptions();
+  bot.update(options);
   if (resetPose) {
     pg.last = null;
     bot.live.resetPose();
+  }
+  // Turned round, he stays turned through any change to the stage (an update wakes the rig from its rest), until
+  // he faces front, or the stage wears a body with no back.
+  const turns = stageTurns(options.body);
+  stage.dataset.turns = String(turns);
+  if (jacYaw !== null) {
+    if (!turns) jacYaw = null;
+    holdTurn(bot.live.rig, jacYaw);
   }
   writeCode();
 }
@@ -562,6 +573,41 @@ jacSync.push(chips($('[data-jacrispy-poses]'), Object.keys(ANTENNA_POSES), () =>
   jacLast = { pose: v! };
   writeCode();
 }));
+const TURNS = ['turn away', 'face front'] as const;
+/** Turn him to `yaw` and hold him there, or face him front (null); his own head comes back if his face was on another body. */
+function jacTurn(yaw: number | null): void {
+  if (jacOn) { jacOn = null; changed(); }
+  jacrispyOnStage();
+  jacYaw = yaw;
+  holdTurn(bot.live.rig, yaw);
+  bot.live.motion();
+  jacSynced();
+}
+jacSync.push(chips($('[data-jacrispy-turn]'), TURNS, () => (isJac() && !jacOn ? (jacYaw === null ? 'face front' : jacYaw === TURNED_AWAY ? 'turn away' : null) : null),
+  (v) => jacTurn(v === 'turn away' ? TURNED_AWAY : null)));
+// A drag across the stage turns him round, as far as his back each way, and he stays where he is let go. (His
+// head and whole body only: every other body follows the pointer, as it always has.) A drag is not a poke.
+{
+  let drag: { id: number; x: number; from: number; moved: boolean } | null = null, dragged = false;
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !stageTurns(outfit().body) || (e.target as HTMLElement).closest('button, input, select, a')) return;
+    drag = { id: e.pointerId, x: e.clientX, from: jacYaw ?? 0, moved: false };
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) < 6) return;
+    if (!drag.moved) { drag.moved = true; stage.setPointerCapture(e.pointerId); }
+    jacYaw = dragTurn(drag.from, dx, stage.clientWidth);
+    holdTurn(bot.live.rig, jacYaw);
+    bot.live.motion();
+    jacSynced();
+  });
+  const end = (e: PointerEvent): void => { if (drag?.id === e.pointerId) { dragged = drag.moved; drag = null; } };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', end);
+  stage.addEventListener('click', (e) => { if (dragged) { dragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
+}
 jacSync.push(chips($('[data-jacrispy-on]'), [null, ...JACRISPY_FACE_ON], () => (isJac() ? jacOn : null), (v) => {
   if (!isJac() || entry(pg.key).id !== 'jacrispy') { preset = ''; select('body:jacrispy'); }
   jacOn = v;

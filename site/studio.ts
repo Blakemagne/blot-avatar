@@ -4,7 +4,7 @@
 // Scholz and its contributors (MIT; see THIRD_PARTY_NOTICES.md).
 
 import {
-  BODIES, JACRISPY_COLOUR, jacrispyFace, jacrispyPaint,
+  BODIES, JACRISPY_COLOUR, jacrispyFace, jacrispyPaint, isJacrispy, type Rig,
   avatarParts, BOT_COLOURS, CALM_ULTRA, eyeInk, roleColour, skinMarkup, skinPaint, bodyOf, bounds, coatMesh, drawAvatar, rotation, silhouette, type AvatarParts, type Body, stillState, validateAvatar, type AvatarDefinition, type Material, type Shape,
 } from '@blot/avatar';
 
@@ -310,6 +310,27 @@ export function jacrispyWear(full: boolean, on: string | null): { shape: Shape; 
   if (on && JACRISPY_FACE_ON.includes(on)) return { shape: on as Shape, body: jacrispyFace(bodyOf(on as Shape)) };
   const shape = (full ? 'jacrispy-full' : 'jacrispy') as Shape;
   return { shape, body: bodyOf(shape) };
+}
+
+/**
+ * Can the stage turn this body round, by a drag or the panel's "turn away"? Only jacrispy's own head and whole body,
+ * which have a back (showsBack). Every other body, his face on another body too, turns only as far as following the
+ * pointer takes it, as before.
+ */
+export const stageTurns = (body: Body | undefined): boolean => !!body && isJacrispy(body) && !!body.showsBack;
+/** His back to the viewer: the yaw "turn away" eases him round to, and holds. */
+export const TURNED_AWAY = Math.PI;
+/**
+ * The yaw a drag `dx` px across a stage `width` px wide turns him to, from `from`: a drag of half the stage's width
+ * is half a turn, and he goes no further than his back either way (TURNED_AWAY).
+ */
+export function dragTurn(from: number, dx: number, width: number): number {
+  const to = from + (dx / Math.max(1, width / 2)) * Math.PI;
+  return Math.max(-TURNED_AWAY, Math.min(TURNED_AWAY, to));
+}
+/** Turn him to `yaw` and hold him there (his back is TURNED_AWAY); `null` faces him front again and wakes him. */
+export function holdTurn(rig: Rig, yaw: number | null): void {
+  rig.rest(yaw === null ? null : { yaw, pitch: 0, roll: 0 });
 }
 
 // ---- A still to download

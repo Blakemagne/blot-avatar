@@ -245,3 +245,72 @@ test('his whole body is framed on the stage base and all, not by his head on top
   assert.ok(whole.span > 1.5 * top.span, `${whole.span} against ${top.span}`);
   assert.notEqual(whole.y, top.y);
 });
+
+// ---- jacrispy turned round on the stage (the panel's "turn away" and "face front", and a drag across the stage)
+
+const turnKit = async () => {
+  const E = await import('../src/index.ts');
+  const settle = (rig, ms) => { for (let t = 0; t < ms; t += 16) rig.step(16); };
+  const lensless = (d) => d.eyes.every((e) => e === '') && !d.layers.some((l) => /^(camera|rim-|bridge)/.test(l.id));
+  return { ...E, settle, lensless };
+};
+
+test('"turn away" eases his head and his whole body round to his back and holds them there, no lens drawn; "face front" brings his face back', async () => {
+  const { Rig, bodyFor, deg, drawAvatar, settle, lensless } = await turnKit();
+  for (const id of ['jacrispy', 'jacrispy-full']) {
+    const body = bodyFor(id);
+    assert.ok(S.stageTurns(body), `${id} turns on the stage`);
+    const rig = new Rig({ body, seed: 7, idle: false });
+    settle(rig, 600);
+    S.holdTurn(rig, S.TURNED_AWAY);
+    settle(rig, 4000);
+    assert.ok(Math.abs(rig.state.pose.yaw - Math.PI) < 0.01, `${id}: turned to ${rig.state.pose.yaw}`);
+    assert.ok(lensless(drawAvatar(body, '#F4F2EC', rig.state, 120)), `${id}: his back, no lens, bar or camera`);
+    settle(rig, 5000);
+    assert.ok(Math.abs(rig.state.pose.yaw - Math.PI) < 0.01, `${id}: held there`);
+    S.holdTurn(rig, null);
+    settle(rig, 4000);
+    assert.ok(Math.abs(rig.state.pose.yaw) < deg(1), `${id}: front again, at ${rig.state.pose.yaw}`);
+    const d = drawAvatar(body, '#F4F2EC', rig.state, 120);
+    assert.ok(d.eyes.every((e) => e.length > 0) && d.layers.some((l) => l.id === 'camera'), `${id}: his lenses and camera again`);
+  }
+});
+
+test('a drag across the stage turns him past 150 degrees, as far as his back each way, and no further', async () => {
+  const { Rig, bodyFor, deg, drawAvatar, settle, lensless } = await turnKit();
+  for (const width of [358, 390, 430, 1280]) {
+    assert.ok(S.dragTurn(0, 0.45 * width, width) > deg(150), `${width}: a drag of under half the stage passes 150 degrees`);
+    assert.ok(S.dragTurn(0, -0.45 * width, width) < -deg(150), `${width}: the other way too`);
+    assert.equal(S.dragTurn(0, width, width), Math.PI);
+    assert.equal(S.dragTurn(0, -width, width), -Math.PI);
+    assert.equal(S.dragTurn(Math.PI, 40, width), Math.PI, 'no further than his back');
+    assert.ok(Math.abs(S.dragTurn(Math.PI, -width / 2, width)) < 1e-9, 'and back to the front from there');
+  }
+  const body = bodyFor('jacrispy-full'), rig = new Rig({ body, seed: 7, idle: false });
+  S.holdTurn(rig, S.dragTurn(0, -0.46 * 390, 390));
+  settle(rig, 4000);
+  assert.ok(rig.state.pose.yaw < -deg(150), `turned to ${rig.state.pose.yaw}`);
+  assert.ok(lensless(drawAvatar(body, '#F4F2EC', rig.state, 120)), 'his back');
+});
+
+test('no other body is turned by the stage: Percy, a dot body, the blob, his face on the heart and the legacy head follow the pointer as far as before', async () => {
+  const { BODIES, DOT_CHARACTERS, JACRISPY, Rig, bodyOf, dotAvatar, jacrispyFace, settle } = await turnKit();
+  const dot = dotAvatar(DOT_CHARACTERS.Blossie).body;
+  for (const body of [bodyOf('percy'), dot, BODIES.blob, jacrispyFace(BODIES.heart), JACRISPY]) assert.equal(S.stageTurns(body), false, body.id);
+  // The yaw a full look turns each to, as it did before (measured on the commit before this one).
+  for (const [body, most] of [[bodyOf('percy'), 27.36], [BODIES.blob, 38.4], [dot, 3.151]]) for (const x of [1, -1]) {
+    const rig = new Rig({ body, idle: false, blinks: false, seed: 7 });
+    rig.look(x, 0);
+    settle(rig, 4000);
+    assert.ok(Math.abs((rig.state.pose.yaw * 180) / Math.PI - x * most) < 0.01, `${body.id} at a full look ${x}: ${(rig.state.pose.yaw * 180) / Math.PI}`);
+  }
+});
+
+test('his panel has the turn control, and the stage turns him by a drag', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8'), main = readFileSync(new URL('./main.ts', import.meta.url), 'utf8');
+  assert.ok(html.includes('data-jacrispy-turn'), 'the turn chips');
+  assert.match(main, /chips\(\$\('\[data-jacrispy-turn\]'\), TURNS/);
+  assert.match(main, /jacYaw = dragTurn\(drag\.from, dx, stage\.clientWidth\)/);
+  assert.match(readFileSync(new URL('./style.css', import.meta.url), 'utf8'), /\[data-turns="true"\] \{ touch-action: pan-y/);
+});

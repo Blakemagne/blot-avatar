@@ -402,6 +402,10 @@ pre code { font-size: inherit; }
 .portrait-thumb { position: relative; display: block; width: 48px; height: 48px; pointer-events: none; }
 
 
+/* jacrispy turns round when dragged across the stage: a sideways drag there is his, an up-and-down one still scrolls. */
+.studio [data-stage][data-turns="true"] { touch-action: pan-y; cursor: grab; }
+.hint-inline { font-weight: normal; opacity: .75; }
+
 @media (max-width: 900px) and (min-height: 620px) {
   .studio .stage-col { display: contents; }
   .studio [data-stage] {
