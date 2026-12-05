@@ -143,7 +143,7 @@ export const JACRISPY: Body = jacrispy();
 const FLOOR_RINGS: readonly (readonly [height: number, radius: number])[] = [[10, 77], [60, 82], [130, 76], [180, 64]];
 const BODY_TOP = 190, HEAD_MID = 235, HEAD_TALL = 94, GAP = 8, ROUND = 10, SEGMENTS = 16;
 /** Body units a millimetre in the full figure, and where the floor is: it fits, antennas and all, in the picture. */
-const FULL_MM = 0.0078, FLOOR = -1.45;
+const FULL_MM = 0.0075, FLOOR = -1.38;
 /** The head is his head as above, scaled from its own millimetre to the full figure's. */
 const FIT = FULL_MM / MM;
 const fy = (mm: number): number => FLOOR + mm * FULL_MM;
@@ -174,7 +174,8 @@ export function jacrispyFull(opts: FaceOptions = {}): Body {
     paint: { ...JACRISPY_PAINT, neck: '#1A1A1C' }, ...HIS,
   };
   const top = mid + hh + hr;
-  if (opts.antennas ?? true) body.antennas = stalks([0.72 * FIT, top - 0.34 * FIT, -0.24 * FIT], 0.34 * FIT, 1.0 * FIT, FULL_MM);
+  // (Shown 0.9 as long as on his head alone, so that seen side on, the near one nearer the camera, it is still in the picture.)
+  if (opts.antennas ?? true) body.antennas = stalks([0.72 * FIT, top - 0.34 * FIT, -0.24 * FIT], 0.34 * FIT, 0.9 * FIT, FULL_MM);
   return body;
 }
 

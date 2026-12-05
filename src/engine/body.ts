@@ -65,7 +65,8 @@ export interface EyeSpec {
   open?: number;
   /**
    * Eyes that are fixed lenses, as a camera's are: they keep their shape whatever the face, never blink and do
-   * not slide to look. A body with them shows its mood with its pose and antennas instead.
+   * not slide to look. A body with them shows its mood with its pose and antennas instead. They are on its front
+   * (as frontOnly eyes are), and so are its decals: turned away, it shows its back, not its face.
    */
   fixed?: boolean;
 }

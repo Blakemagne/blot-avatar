@@ -260,7 +260,7 @@ function eyesOn(body: Body, state: RigState, size: number, outline: ArrayLike<nu
     const width = barWidth(eye);
     const thin = Math.min((THIN_PX * 2) / size, (e.frontOnly ? .07 : .3) * width);
     const rim = e.frontOnly ? Math.min(EYE_RIM, .14*e.w) : EYE_RIM;
-    return eyePolys(body, R, cu + side * e.x * d.boost + out, cv+(e.offsetY?.[i] ?? 0), eye, { outline, rim, thin }, e.frontOnly);
+    return eyePolys(body, R, cu + side * e.x * d.boost + out, cv+(e.offsetY?.[i] ?? 0), eye, { outline, rim, thin }, e.frontOnly || e.fixed);
   });
   return [shapes[0], shapes[1]];
 }
@@ -327,6 +327,9 @@ function shift(polys: Float64Array[], dx: number, dy: number): void {
  */
 function compose(given: Body, state: RigState, size: number, coat = false): { coatRotation: Mat3; body: Float64Array[]; eyes: [Float64Array[], Float64Array[]]; layers: Piece[]; shadow: Float64Array | null; opacity: number; frame: Float64Array[]; affine: readonly number[]; bare: Float64Array[] | null; reach: Float64Array | null; shape: FigureShape | null } {
   const body = state.body ?? given, d = detail(size);
+  // A body that stands on a base (Body.stand) has no coat: the coat is one solid turned by the whole pose, and the
+  // base is not turned so. It is drawn on its SVG outline, base and all.
+  if (body.stand) coat = false;
   const unanimated = state;
   const playback = !state.figure && !state.morph ? state.dotPlayback : undefined;
   if (playback) {
@@ -712,7 +715,7 @@ function marks(of: Body, state: RigState, size: number, fence: ArrayLike<number>
       : { outline: fence, rim, thin };
     const polys = dc.contours
       ? dc.contours.flatMap(loop => eyePolys(of,R,cu,cv,sx===1 ? loop : loop.map(v=>v*sx),trim,true))
-      : eyePolys(of,R,cu,cv,decalOutline(dc.shape,w,dc.h*sy,dc.turn ?? 0,d.eye),trim);
+      : eyePolys(of,R,cu,cv,decalOutline(dc.shape,w,dc.h*sy,dc.turn ?? 0,d.eye),trim,!!of.eyes.fixed);
     if (polys.length) {
       const layer = {id:dc.id,part:dc.paint,fill:of.paint?.[dc.paint] ?? UNPAINTED,front:true,polys,
         solid:dc.solid && !state.morph && !state.figure?.k && !state.dot};

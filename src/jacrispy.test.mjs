@@ -180,6 +180,20 @@ test('the antennas stay behind the head from every side', () => {
   }
 });
 
+test('turned away he shows his back: no lens, frame, bar or camera, only his antennas; a blob still shows its face', () => {
+  for (const body of [JACRISPY, JACRISPY_FULL]) {
+    const front = drawAvatar(body, '#fff', still(0), 120);
+    assert.ok(front.eyes.every((e) => e.length > 0) && front.layers.some((l) => l.id === 'camera'), `${body.id} from the front`);
+    for (const yaw of [-180, -120, 120, 180]) {
+      const d = drawAvatar(body, '#fff', still(yaw), 120);
+      assert.deepEqual(d.eyes, ['', ''], `${body.id} at ${yaw}: lenses`);
+      assert.deepEqual(d.layers.map((l) => l.id).filter((id) => !id.startsWith('antenna') && id !== 'neck'), [], `${body.id} at ${yaw}: decals`);
+    }
+  }
+  // (Only fixed lenses keep to the front: the engine's other bodies have their face on the side turned to you.)
+  assert.ok(drawAvatar(BODIES.blob, '#FD690F', still(180), 120).eyes.every((e) => e.length > 0));
+});
+
 test('the antennas stay in the picture, held up as far as a pose holds them', () => {
   for (const body of [JACRISPY, JACRISPY_FULL]) {
     const rig = new Rig({ seed: 1, idle: false, blinks: false, body });
