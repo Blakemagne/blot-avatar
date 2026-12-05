@@ -213,10 +213,10 @@ test('jacrispy in the studio: his ink in a new shell, a shell his frames are los
 });
 
 test('jacrispy in the studio: his head, his whole body, or his face on each body of the panel, percy too', async () => {
-  const { BODIES, JACRISPY, JACRISPY_FULL, drawAvatar, stillState } = await import('../src/index.ts');
-  assert.equal(S.jacrispyWear(false, null).body, JACRISPY);
+  const { BODIES, JACRISPY_HEAD, JACRISPY_FULL, drawAvatar, stillState } = await import('../src/index.ts');
+  assert.equal(S.jacrispyWear(false, null).body, JACRISPY_HEAD);
   assert.equal(S.jacrispyWear(true, null).body, JACRISPY_FULL);
-  assert.equal(S.jacrispyWear(false, 'nonsense').body, JACRISPY, 'a body that is not in the panel is his own head');
+  assert.equal(S.jacrispyWear(false, 'nonsense').body, JACRISPY_HEAD, 'a body that is not in the panel is his own head');
   assert.deepEqual(S.JACRISPY_FACE_ON, [...Object.keys(BODIES), 'percy']);
   for (const on of S.JACRISPY_FACE_ON) {
     const { shape, body } = S.jacrispyWear(false, on);
