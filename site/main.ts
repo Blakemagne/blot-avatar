@@ -10,7 +10,7 @@
 import {
   avatarParts, dotAvatar, dotStageLayout, DOT_SHAPES, DOT_COLOURS, DOT_EXTRA_COLOURS, DOT_CLIPS, DOT_MOTIONS, DOT_CHARACTERS, DOT_CATALOG, DOT_EYES, DOT_GLASSES, DOT_EXTRAS, type AvatarParts, type DotAppearance,
   ACTIVITIES, BODIES, BOT_COLOURS, CUES, FACE_NAMES, FORMS, GALLERY, PERSONALITY, POKES, bodyOf, coatMesh, coatable, colours, galleryColour,
-  materialFor, mount, onMotion, reducedMotion, svgBox, ANTENNA_POSES, JACRISPY_COLOUR, JACRISPY_MOOD_NAMES, deg, jacrispyMood,
+  materialFor, mount, onMotion, reducedMotion, ANTENNA_POSES, JACRISPY_COLOUR, JACRISPY_MOOD_NAMES, deg, jacrispyMood,
   type AvatarDefinition, type Material, type MountOptions, type Mounted, type Personality, type Shape,
 } from '@blot/avatar';
 import { cue, eyes, head, toward, wave } from '@blot/avatar/moves';
@@ -20,7 +20,7 @@ import portraitSheet from './portraits.json';
 import {
   JACRISPY_FACE_ON, JACRISPY_PANEL, JACRISPY_PICKS, TURNED_AWAY, dragTurn, holdTurn, isJacrispyPick, jacrispyInk, jacrispyPanel, jacrispyWear, panelLook, panelOf, stageTurns,
   type JacrispyPanel,
-  AGENTS, designBrief, percyPaint, stageFit, studioBodyFrame, freeId, isAgent, parseImport, percyPartPreview, eyePreview, readColour, readMaterial, readShare, repairBrief, reviveYours, shareLink, stillSvg, type Agent,
+  AGENTS, designBrief, exportFrame, percyPaint, stageFit, studioBodyFrame, freeId, isAgent, parseImport, percyPartPreview, eyePreview, readColour, readMaterial, readShare, repairBrief, reviveYours, shareLink, stillSvg, type Agent,
 } from './studio';
 
 /** The move this page adds through the `clips` option: a waggle. The same text is on the page. */
@@ -1157,11 +1157,13 @@ async function stagePng(): Promise<Blob | null> {
 async function drawStage(): Promise<Blob | null> {
   // The viewport may have changed before its resize observer has delivered.
   syncStageSize();
-  const host = $('[data-avatar="play"]'), box = svgBox(stageSize);
+  const host = $('[data-avatar="play"]');
   const coat = [...host.children].find((c): c is HTMLCanvasElement => c instanceof HTMLCanvasElement && c.style.display !== 'none' && c.width > 0);
   const scale = coat ? coat.width / parseFloat(getComputedStyle(coat).width) : Math.max(2, devicePixelRatio || 1);
-  // Room round the drawing box, half of it each way, for what reaches past it: a "!", the Zs, the glow.
-  const room = box.width / 2, side = Math.ceil(2 * box.width * scale), out = make('canvas', { width: side, height: side }), ctx = out.getContext('2d');
+  // The svg's box as mounted (with the room his head's antennas get), and room round it, half of it each way, for
+  // what reaches past it: a "!", the Zs, the glow.
+  const worn = outfit(), { box, room, side } = exportFrame(stageSize, worn.body ?? bodyOf(worn.shape), scale);
+  const out = make('canvas', { width: side, height: side }), ctx = out.getContext('2d');
   if (!ctx) return null;
   // A layer's glow (a CSS drop-shadow) at the export's pixels: a canvas's filter is not scaled with its drawing.
   const glowOf = (el: Element): string => {

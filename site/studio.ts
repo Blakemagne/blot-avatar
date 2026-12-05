@@ -5,7 +5,7 @@
 
 import {
   ANTENNA_POSES, BODIES, FACES, OVERDRAW, JACRISPY_COLOUR, JACRISPY_MOODS, deg, jacrispyFace, jacrispyPaint, isJacrispy, layerShapes, type Rig,
-  avatarParts, BOT_COLOURS, CALM_ULTRA, eyeInk, roleColour, skinMarkup, skinPaint, bodyOf, bounds, coatMesh, drawAvatar, rotation, silhouette, type AvatarParts, type Body, stillState, validateAvatar, type AvatarDefinition, type Material, type Shape,
+  avatarParts, svgBox, BOT_COLOURS, CALM_ULTRA, eyeInk, roleColour, skinMarkup, skinPaint, bodyOf, bounds, coatMesh, drawAvatar, rotation, silhouette, type AvatarParts, type Body, stillState, validateAvatar, type AvatarDefinition, type Material, type Shape,
 } from '@blot/avatar';
 
 import { contrast } from './picker';
@@ -455,6 +455,17 @@ export const panelLook = (p: JacrispyPanel): JacrispyLook => ({ on: p.on, antenn
 export const panelOf = (shared: Shared): JacrispyPanel => ({ on: shared.on ?? null, mood: null, pose: shared.antennas ?? null });
 
 // ---- A still to download
+
+/**
+ * Where a PNG of the stage draws: the svg's own box as mount draws it for `body` at `size` (svgBox, with the room the
+ * body asks for, as jacrispy's head does), half its width again round it for what reaches past it (a "!", the Zs, a
+ * glow), and the canvas's side at `scale` device pixels a px. The svgs and the coat are drawn into it at the same
+ * scale and about the same middle, so a widened svg's lenses and antennas stay on the coat's shell.
+ */
+export function exportFrame(size: number, body: Body | undefined, scale: number): { box: ReturnType<typeof svgBox>; room: number; side: number } {
+  const box = svgBox(size, body?.room);
+  return { box, room: box.width / 2, side: Math.ceil(2 * box.width * scale) };
+}
 
 interface SvgPath { d: string; fill: string; opacity?: number; overlay?: string }
 

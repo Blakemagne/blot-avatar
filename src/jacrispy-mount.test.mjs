@@ -290,6 +290,32 @@ test('moving, asleep with a droop held or in a drooped mood (sad, sleepy, lost),
   }
 });
 
+// ---- A PNG of the stage: drawn in the box mount drew the svg in, so the svgs and the coat share one scale
+
+test('a PNG of the stage draws in the box mount gave the svg, room and all: his head\'s lenses and antennas stay on the coat\'s shell', async () => {
+  const { exportFrame } = await import('../site/studio.ts');
+  const { coatBox } = await import('./still.ts');
+  for (const [shape, room] of [['jacrispy', 1.5], ['jacrispy-full', 1], ['heart', 1]]) for (const size of [180, 150.5]) for (const scale of [1, 2, 3]) {
+    const host = new El('div');
+    const m = mount(host, { shape, size, material: 'glossy' });
+    const svgs = host.children.filter((c) => c.tag === 'svg');
+    const { box, room: around, side } = exportFrame(size, m.live.rig.state.body, scale);
+    for (const svg of svgs) {
+      // The box is the svg's own: as wide, at the same corner.
+      assert.ok(Math.abs(box.width - Number(svg.getAttribute('width'))) < 1e-9, `${shape} ${size}: as wide as the svg mounted (${box.width} for ${svg.getAttribute('width')}; room ${room})`);
+      assert.ok(Math.abs(box.left - parseFloat(svg.style.left)) < 1e-9 && Math.abs(box.top - parseFloat(svg.style.top)) < 1e-9, `${shape} ${size}: at its corner`);
+      assert.equal(box.viewBox, svg.getAttribute('viewBox'));
+    }
+    // The export draws each svg over the whole canvas (its view box doubled about its middle), and the coat at
+    // `scale` px a px from (left - box.left + room): both the same px a px, and both about the canvas's middle.
+    const svgScale = side / (2 * box.width);
+    assert.ok(Math.abs(svgScale - scale) < 1 / box.width, `${shape} ${size} x${scale}: the svgs at ${svgScale.toFixed(3)} px a px, the coat at ${scale}`);
+    const coat = coatBox(size, scale, 0.9), coatMiddle = (coat.left + coat.width / 2 - box.left + around) * scale;
+    assert.ok(Math.abs(coatMiddle - side / 2) <= 1.5, `${shape} ${size} x${scale}: the coat's middle at ${coatMiddle.toFixed(1)}, the svgs' at ${side / 2}`);
+    m.destroy();
+  }
+});
+
 // ---- His colours through a change of shape alone, and on every frame createLive hands out
 
 const fills = (host) => paths(host).map((p) => p.style.fill);
