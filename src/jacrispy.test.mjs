@@ -584,3 +584,30 @@ test('a move of his playing when he changes into a heart plays to its end, and n
   assert.ok(rig.still || !rig.resting, 'settled');
   assert.equal(rig.play('cheer'), false);
 });
+
+// ---- His docs say what the code draws
+
+test('the measurements table gives his head\'s width, height and depth as his bodies are built, head and full', () => {
+  const doc = readFileSync(new URL('../docs/jacrispy.md', import.meta.url), 'utf8');
+  const row = (name) => doc.split('\n').find((l) => l.startsWith(`| ${name} |`)) ?? '';
+  /** Extent of a body's head piece along an axis: centres plus radius, both ways. */
+  const extent = (body, axis) => { const p = body.pieces[0]; return Math.max(...p.map((s) => s[axis] + s[3])) - Math.min(...p.map((s) => s[axis] - s[3])); };
+  const fmt = (v, d) => v.toFixed(d).replace(/0+$/, '').replace(/\.$/, '');
+  for (const [name, axis, places] of [['head width', 0, [2, 3]], ['head height', 1, [2, 2]], ['head depth', 2, [2, 2]]]) {
+    const head = extent(JACRISPY, axis), full = extent(JACRISPY_FULL, axis);
+    assert.match(row(name), new RegExp(`head: ${head.toFixed(places[0]).replace('.', '\\.')}`), `${name}: head ${head}`);
+    assert.match(row(name), new RegExp(`full: ${fmt(full, places[1]).replace('.', '\\.')}\\b`), `${name}: full ${full}`);
+  }
+  assert.ok(Math.abs(extent(JACRISPY_FULL, 0) - 1.125) < 1e-9, '150 mm at 0.0075');
+  assert.doesNotMatch(row('head width'), /1\.17/);
+});
+
+test('the docs group with the drooped moods only those held drooped: relief is held near upright, its drop is its move', () => {
+  const doc = readFileSync(new URL('../docs/jacrispy.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  const drooped = Object.entries(JACRISPY_MOODS).filter(([, m]) => Math.min(...m.antennas) >= 115).map(([k]) => k);
+  assert.deepEqual(drooped, ['sad', 'sleepy', 'lost']);
+  const sentence = doc.match(/beside his head \(([^:]+):[^)]*\), they are held at 115 to 128/)?.[1];
+  assert.equal(sentence, drooped.join(', '), 'the moods held at 115 to 128');
+  assert.deepEqual(JACRISPY_MOODS.relieved.antennas, [-9, -1]);
+  assert.match(doc, /Relief is held near upright \(-9, -1\)/);
+});

@@ -64,22 +64,22 @@ this repository; the shapes are spheres written by hand to these numbers. His he
 for its 150 mm (0.01307 a millimetre); the whole robot at 0.0075 a millimetre, so that it fits the picture antennas
 and all.
 
-| part | on the robot (mm) | where from | in body units |
+| part | on the robot (mm) | where from | in body units (as drawn) |
 |---|---|---|---|
-| head width | 150 | head shell, front and back | head: 1.96 (`2 * (0.62 + 0.36)`); full: 1.17 |
-| head height | 94 (93.5) | head shell | head: 1.20; full: 0.72 |
-| head depth | 93 | head shell, front and back | 0.96 on the head (drawn shallower, as his package drew it, so the face reads) |
-| lens, big (viewer's left) | 41 across (40.4 glass) | big lens | eyes `sizes` 41 / 36.5 of the mean |
-| lens, small (viewer's right) | 32 across | small lens cap | 32 / 36.5 of the mean |
-| lens spacing | 68 between middles | lens holder | eyes `x` = 34 mm a side |
-| lens frame | 5 wide (drawn a little wider than the robot's) | lens caps | rim decals |
-| bar (glasses holder) | 113 wide, 13 tall | glasses holder | a decal spanning the lenses, 0.28 of a lens tall |
-| camera | in the middle of the bar | camera mount | a decal 0.8 as tall as the bar, in glass |
-| antenna | rod about 4 across, spring 10 across from 11 to 43 mm above the head, cap on the tip; 165 long in all | antenna and its holder | head: 1.0 shown above the head; full: 0.9 of that |
-| body height | 190 (floor to its open top) | body shells, top and bottom | full: 1.43 |
-| body width | 144 at the floor, 164 a third of the way up, 152 at 130 mm, 128 at its top | body shells, radius at every 10 mm | full: rings of balls at 10, 60, 130 and 180 mm |
-| head over body | head's middle 235 above the floor at rest (its bottom just clears the body's top) | the kinematics' head height (177 mm above the body's base frame) and the body shells | drawn 8 mm higher, so the dark platform shows between |
-| platform | dark, inside the body's top | the Stewart platform | `neck`, a dark column 60 across, moving with the head |
+| head width | 150 | head shell, front and back | head: 1.96 (`2 * (0.62 + 0.36)`, 150 mm at 0.01307); full: 1.125 (the same head at 0.0075) |
+| head height | 94 (93.5) | head shell | head: 1.20 (`2 * (0.24 + 0.36)`, 92 mm at 0.01307); full: 0.69 |
+| head depth | 93 | head shell, front and back | head: 0.96 (`2 * (0.12 + 0.36)`, 73 mm: drawn shallower, as his package drew it, so the face reads); full: 0.55 |
+| lens, big (viewer's left) | 41 across (40.4 glass) | big lens | its frame 41 mm across (`rim-left`), its glass 31 (eyes `sizes[0]` 31 / 26.5 = 1.17 of the glass's mean) |
+| lens, small (viewer's right) | 32 across | small lens cap | its frame 32 mm across (`rim-right`), its glass 22 (`sizes[1]` 22 / 26.5 = 0.83) |
+| lens spacing | 68 between middles | lens holder | eyes `x` = 34 mm a side (head: 0.444) |
+| lens frame | 5 wide (drawn a little wider than the robot's) | lens caps | a ring 5 mm wide round each glass (rim decals) |
+| bar (glasses holder) | 113 wide, 13 tall | glasses holder | a decal spanning from lens to lens, 0.28 of a lens (36.5 mm) tall: 10.2 mm |
+| camera | in the middle of the bar | camera mount | a decal 0.8 as tall as the bar (8.2 mm), in glass |
+| antenna | rod about 4 across, spring 10 across from 11 to 43 mm above the head, cap on the tip; 165 long in all | antenna and its holder | rod 5.2 mm across at its foot, 3.8 at its tip; spring 6 mm out from the rod's middle (drawn wider than the robot's, so it reads) along 6% to 30% of what shows; cap 9 mm long. Shown above the head: head 1.0 (77 mm at 0.01307); full 0.9 of that (0.52) |
+| body height | 190 (floor to its open top) | body shells, top and bottom | full: 1.425 |
+| body width | 144 at the floor, 164 a third of the way up, 152 at 130 mm, 128 at its top | body shells, radius at every 10 mm | full: rings of balls at 10, 60, 130 and 180 mm, 154, 164, 152 and 128 mm across (1.155, 1.23, 1.14 and 0.96) |
+| head over body | head's middle 235 above the floor at rest (its bottom just clears the body's top) | the kinematics' head height (177 mm above the body's base frame) and the body shells | drawn 8 mm higher (its middle at 243 mm), so the dark platform shows between |
+| platform | dark, inside the body's top | the Stewart platform | `neck`, a dark column 60 across (0.45), moving with the head |
 | colours | white shell, black antennas, frames and bar, smoked glass | photographs of the robot and its design | `JACRISPY_COLOUR` `#F4F2EC`, `JACRISPY_PAINT`, `JACRISPY_EYE` `#2E3238` |
 
 His whole body is a head over a stand (`Body.stand`, an addition to the engine): the round body turns with the pose's
@@ -120,9 +120,10 @@ them. The first eight are the moods his friend app sends, unchanged.
 | relieved | relief1 | relief | -9, -1 | spring | 5.0 s |
 | lost | lost1 | lost | 120, 128 | 6000 ms | 8.1 s |
 
-Where a recording swings the antennas further down than they can be seen beside his head (sad, sleep, lost, relief:
-120 to 146 degrees), they are held at 115 to 128, as far as they still show. His other moves, to play any time:
-`perk`, `wiggle`, `twitch`.
+Where a recording holds the antennas further down than they can be seen beside his head (sad, sleepy, lost: 120
+to 146 degrees), they are held at 115 to 128, as far as they still show. Relief is held near upright (-9, -1): its
+recording's drop (to 128 and 113 degrees) is part of its move, which plays the drop and brings them back up.
+His other moves, to play any time: `perk`, `wiggle`, `twitch`.
 
 ## What he is doing
 

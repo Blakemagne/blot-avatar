@@ -41,10 +41,12 @@ function renderer(hook) {
     unmount() { for (const s of slots) s?.cleanup?.(); },
   };
 }
-const element = () => ({ style: {}, setAttribute() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 72, height: 72 }) });
+/** An element that keeps what is written into it (its attributes), as a page's does. */
+const element = () => ({ style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] ?? null; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 72, height: 72 }) });
 const tick = () => new Promise((done) => setTimeout(done, 5));
 
 const { JACRISPY_HEAD, JACRISPY_COLOUR, JACRISPY_EYE, JACRISPY_FULL } = await import('./jacrispy.ts');
+const { drawAvatar } = await import('./index.ts');
 
 /** An element that keeps what is written into it: attributes, and children for a layer group. */
 const group = () => { const kids = []; return { style: {}, children: kids, ownerDocument: { createElementNS: () => { const p = { style: {}, dataset: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, remove() { kids.splice(kids.indexOf(p), 1); } }; return p; } }, appendChild(c) { kids.push(c); return c; }, get lastChild() { return kids[kids.length - 1]; } }; };
@@ -59,8 +61,20 @@ test('useLiveAvatar with only his shape: his body and antennas on the first fram
     a.layers[0].current = group(); a.layers[1].current = group();
     r.commit();
     assert.equal(a.live.rig.state.body, body);
+    // What the hook writes into its paths: his body, his two lenses and every layer, as the engine draws them now.
+    const written = () => ({ body: a.paths[0].current.attrs.d, eyes: [a.paths[1].current.attrs.d, a.paths[2].current.attrs.d],
+      layers: [...a.layers[0].current.children, ...a.layers[1].current.children].map((p) => [p.dataset.layer, p.attrs.d]) });
+    const drawn = () => { const d = drawAvatar(body, '#000000', a.live.rig.state, 96); return { body: d.body, eyes: d.eyes, layers: [...d.layers.filter((l) => !l.front), ...d.layers.filter((l) => l.front)].map((l) => [l.id, l.d]) }; };
+    a.live.motion();
+    const first = written();
+    assert.ok(first.body?.length > 20 && first.eyes.every((e) => e?.length > 20), `${shape}: his body and lenses written`);
+    assert.ok(first.layers.some(([id, d]) => id === 'antenna-left' && d.length > 20), `${shape}: his antennas written`);
+    assert.deepEqual(first, drawn(), `${shape}: the paths written are the ones drawn`);
     assert.ok(a.live.play('cheer') && a.live.play('yes'), 'his moves, not passed by hand');
     for (let t = 0; t < 800; t += 16) a.live.rig.step(16);
+    a.live.motion();
+    assert.deepEqual(written(), drawn(), `${shape}: and again as he moves`);
+    assert.notDeepEqual(written().layers, first.layers, `${shape}: his antennas moved in the paths written`);
     r.unmount();
   }
   // Given its own body and colours, they are the caller's.

@@ -110,8 +110,10 @@ const SHEETS: Record<string, () => Row[]> = {
   faces: () => [
     { title: 'S33 his face on every body and Percy', cells: [...Object.keys(BODIES), 'percy'].map((id) => ({ id: 'S33', label: id, o: { shape: id, body: jacrispyFace(bodyOf(id)), rests: true }, ms: 600 })) },
   ],
+  // Each cell is stopped at a quarter of the morph's time (to a 16 ms frame) and labelled with the morph's own k as
+  // the rig has it then (eased from the time, so not the quarter), read after the frames are pumped.
   morphs: () => ([['heart', 'jacrispy'], ['jacrispy', 'heart'], ['jacrispy', 'jacrispy-full']] as const).map(([from, to]) => ({
-    title: `S34 ${from} to ${to}`,
+    title: `S34 ${from} to ${to} (each labelled with the morph's k, read from the rig)`,
     cells: [0, 0.25, 0.5, 0.75, 1].map((k) => ({ id: 'S34', label: `k ${k}`, o: { shape: from, idle: false } as Partial<MountOptions>, act: (m: Mounted) => { pump(300); m.update({ shape: to }); }, ms: Math.round((k * 400) / 16) * 16 })),
   })),
   reduced: () => [
@@ -158,6 +160,12 @@ async function draw(cell: Cell, into: HTMLElement): Promise<Record<string, unkno
   if (!cell.reduced) m.live.rig.pause(true);
   else pump(32);
   const s = m.live.rig.state;
+  if (cell.id === 'S34') {
+    // (The morph's k as drawn: none left means it has landed, k 1.)
+    const k = s.morph ? s.morph.k : 1;
+    label.textContent = `${cell.id} k ${k.toFixed(3)}`;
+    return { id: cell.id, label: label.textContent, k, coat, yaw: Math.round(s.pose.yaw * 180 / Math.PI) };
+  }
   return { id: cell.id, label: cell.label, coat, yaw: Math.round(s.pose.yaw * 180 / Math.PI) };
 }
 
