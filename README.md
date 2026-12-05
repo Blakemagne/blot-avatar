@@ -10,13 +10,13 @@ It is pure TypeScript with no dependency. The engine has no DOM and runs the sam
 npm install github:Blakemagne/blot-avatar
 ```
 
-Its entry points are `@blot/avatar` (everything), `@blot/avatar/engine` (no DOM: draw and animate in node or a worker), `@blot/avatar/react`, `@blot/avatar/mount`, `@blot/avatar/moves`, `@blot/avatar/percy` and `@blot/avatar/bodies`. [docs/CONSUMING.md](docs/CONSUMING.md) says what each holds, what a consumer's compiler needs, and how to use it on a page, in React and in node.
+Its entry points are `@blot/avatar` (everything), `@blot/avatar/engine` (no DOM: draw and animate in node or a worker), `@blot/avatar/react`, `@blot/avatar/mount`, `@blot/avatar/moves`, `@blot/avatar/percy`, `@blot/avatar/jacrispy` and `@blot/avatar/bodies`. [docs/CONSUMING.md](docs/CONSUMING.md) says what each holds, what a consumer's compiler needs, and how to use it on a page, in React and in node.
 
 ```
 src/engine/       the engine: bodies, eyes, faces and their manners, the rig, the clips, the effects (no DOM)
 src/engine/moves.ts  writing a move in plain words (@blot/avatar/moves); the moves themselves are in clips.ts
 src/engine/bodies one file per body, and the list of them
-src/core.ts       @blot/avatar/engine: the engine entry with no DOM; src/percy.ts is @blot/avatar/percy
+src/core.ts       @blot/avatar/engine: the engine entry with no DOM; src/percy.ts is @blot/avatar/percy, src/jacrispy.ts @blot/avatar/jacrispy
 src/ticker.ts     the one frame loop every live avatar shares
 src/live.ts       createLive: one live avatar, no framework
 src/react.ts      useLiveAvatar: the same, as a React hook
@@ -496,6 +496,22 @@ These look like mistakes and are not. Do not undo them.
 `site/` is a static page built with esbuild into `_site/`: `index.html`, `style.css`, one classic script, a favicon the engine draws, and `prompt.md`, the design prompt, which a short prompt in an agent app's link points at. The studio's plain parts (reading a model's reply, share links, prompts, agent links, the still to download) are in `site/studio.ts`, tested by `site/studio.test.mjs`. The studio’s texture choice (Flat, Glossy, Fur) is kept in the browser and carried in a share link as `?material=fluffy`; with fur on, Export offers a PNG of the stage as it is, and the SVG stays flat. Every path in it is relative, so it works at a domain's root, under `/blot-avatar/`, and opened from disk.
 
 `.github/workflows/pages.yml` checks, builds and publishes it on every push to `main`, but only while the repository is public: a Pages site is public even when its repository is private, and on a free account GitHub does not serve Pages from a private repository at all. While the repository is private the workflow skips itself. When it is made public, turn Pages on (Settings, Pages, Source: GitHub Actions) and the next push publishes it.
+
+## jacrispy
+
+jacrispy is Blake's robot character, a first-class character of the engine as Percy is: a white tablet of a head with two framed camera lenses of two sizes (41 and 32 mm on the robot), the bar between them with a camera in it, and two spring antennas that swing with his mood. `jacrispy` is his head; `jacrispy-full` stands the head on its platform over his round body, and the head nods and leans over a body that only turns. He has 21 moods (each an antenna pose and a move), answers every activity with his antennas and head, wears no hats and is always glossy plastic. His lenses are cameras: they never blink.
+
+![jacrispy](docs/characters/jacrispy.png) ![jacrispy, his whole body](docs/characters/jacrispy-full.png)
+
+```ts
+import { mount, jacrispyMood } from '@blot/avatar';
+const jac = mount(host, { shape: 'jacrispy', size: 96, pokeable: true, label: 'jacrispy' }); // his colour, glass and moves come with him
+jacrispyMood(jac.live.rig, 'happy');
+```
+
+Everything about him (the entry `@blot/avatar/jacrispy`, his measurements, the moods and the recordings they follow, the activities, paint and hats) is in [docs/jacrispy.md](docs/jacrispy.md). On the demo page: `?avatar=jacrispy`.
+
+He is shaped after the Reachy Mini robot by Pollen Robotics (https://github.com/pollen-robotics/reachy_mini). His proportions are measured from its published design, and his moves from Pollen Robotics' Reachy Mini emotions library (Apache-2.0); no geometry, mesh, image, recording or other file from either is included, and the design's hardware files (CC BY-NC-SA 4.0) are not redistributed. The Reachy Mini software is Apache-2.0. Reachy and Reachy Mini are Pollen Robotics' names; this project is not affiliated with or endorsed by Pollen Robotics. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Licence
 
