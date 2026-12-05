@@ -537,7 +537,7 @@ function jacSynced(): void {
   for (const b of jacPicks) b.setAttribute('aria-pressed', String(b.dataset.jacPick === on && !jacOn));
   for (const s of jacSync) s();
 }
-/** Him on the stage (his head, unless `full`), then `then`. */
+/** Him on the stage, if he is not there: his head, or his whole body when `full` (unset: whichever he is now). */
 function jacrispyOnStage(full?: boolean): void {
   const want = full === undefined ? (isJac() ? pg.key : 'body:jacrispy') : full ? 'body:jacrispy-full' : 'body:jacrispy';
   if (pg.key !== want) { preset = ''; select(want); }
@@ -1379,10 +1379,11 @@ function writeCode(): void {
   if (paint) o.push(`paint: ${JSON.stringify(paint)}`);
   // (His own white, glass and parts come with his shape; another shell brings its paint, as jacrispyPaint gives it.)
   const ownJac = jac && !jacOn && jacInk!.color === JACRISPY_COLOUR && stagePage().toUpperCase() === '#FFFFFF';
-  if (jac && !ownJac) o.push(`...jacrispyPaint('${jacInk!.color}'${stagePage().toUpperCase() === '#FFFFFF' ? '' : `, '${stagePage()}'`})`);
+  // (jacrispyPaint(colour, page) gives these three for a shell; written out here, as mount takes them.)
+  if (jac && !ownJac) o.push(`color: '${jacInk!.color}'`, `eyeFill: '${studioEyeFill()}'`, `paint: ${JSON.stringify(jacInk!.paint)}`);
   else if (!jac && pg.color !== (recipe?.colour ?? DEFAULT_COLOUR)) o.push(`color: '${pg.color}'`);
   const eyeFill = studioEyeFill();
-  if (eyeFill && (pg.eyes === eyeFill || pg.key === percyEntry.key)) o.push(`eyeFill: '${eyeFill}'`);
+  if (eyeFill && !(jac && !ownJac) && (pg.eyes === eyeFill || pg.key === percyEntry.key)) o.push(`eyeFill: '${eyeFill}'`);
   if (pg.face !== 'neutral') o.push(`face: '${pg.face}'`);
   if (pg.activity !== 'idle') o.push(`activity: '${pg.activity}'`);
   if (BUSY.has(pg.activity) && pg.form) o.push(`form: '${pg.form}'`);
@@ -1400,8 +1401,8 @@ function writeCode(): void {
   else if (dotClip && !recipe) o.push('clips: DOT_CLIPS');
   const lines: string[] = [];
   for (let i = 0; i < o.length; i += 3) lines.push(`  ${o.slice(i, i + 3).join(', ')},`);
-  let text = `import { ${dotClip && !recipe ? 'DOT_CLIPS, ' : ''}${recipe ? 'dotAvatar, ' : styled ? 'avatarParts, ' : ''}${e.kind === 'gallery' ? 'galleryAvatar, mount' : 'mount'} } from '@blot/avatar';\n`;
-  const jacNames = [jac && jacOn && 'bodyOf', jac && jacOn && 'jacrispyFace', jac && jacLast?.mood && 'jacrispyMood', jac && !ownJac && 'jacrispyPaint'].filter(Boolean);
+  let text = `import { ${dotClip && !recipe ? 'DOT_CLIPS, ' : ''}${recipe ? 'dotAvatar, ' : styled ? 'avatarParts, ' : ''}${jac && jacOn ? 'bodyOf, ' : ''}${e.kind === 'gallery' ? 'galleryAvatar, mount' : 'mount'} } from '@blot/avatar';\n`;
+  const jacNames = [jac && jacOn && 'jacrispyFace', jac && jacLast?.mood && 'jacrispyMood'].filter(Boolean);
   if (jacNames.length) text += `import { ${jacNames.join(', ')} } from '@blot/avatar/jacrispy';\n`;
   if (pg.last?.here) text += `import { cue, eyes, head, toward, wave } from '@blot/avatar/moves';\n\n${waggleSource}\n`;
   // One of yours is its definition, written out.
