@@ -28,6 +28,35 @@ try {
         }]);
       }
     }
+    // jacrispy, last: his head, in his own white (a body of the engine's, not a dot recipe).
+    recipes.push(['jacrispy', { jacrispy: 'jacrispy' }]);
+    /**
+     * The coat's canvas and the svgs round it (the parts behind the body, and the face and parts over it), each in
+     * the order the page stacks them, on a canvas big enough for what an svg draws outside its box.
+     */
+    async function withSvg(host, coat) {
+      const cr = coat.getBoundingClientRect(), k = coat.width / cr.width;
+      const svgs = [...host.querySelectorAll('svg')].filter((svg) => svg.getAttribute('viewBox'));
+      const sr = svgs[0].getBoundingClientRect(), [, , vw] = svgs[0].getAttribute('viewBox').split(/[ ,]+/).map(Number);
+      const ppu = sr.width / vw, m = vw * .6, left = sr.left - m * ppu, top = sr.top - m * ppu;
+      const out = document.createElement('canvas');
+      out.width = Math.round((sr.width + 2 * m * ppu) * k); out.height = Math.round((sr.height + 2 * m * ppu) * k);
+      const ctx = out.getContext('2d');
+      for (const el of host.querySelectorAll('svg, canvas')) {
+        if (el === coat) { ctx.drawImage(coat, (cr.left - left) * k, (cr.top - top) * k, cr.width * k, cr.height * k); continue; }
+        if (!svgs.includes(el)) continue;
+        const r = el.getBoundingClientRect(), [vx, vy, w, h] = el.getAttribute('viewBox').split(/[ ,]+/).map(Number), p = r.width / w, mm = m * ppu / p;
+        const copy = el.cloneNode(true);
+        copy.setAttribute('viewBox', [vx - mm, vy - mm, w + 2 * mm, h + 2 * mm].join(' '));
+        copy.setAttribute('width', (r.width + 2 * m * ppu) * k); copy.setAttribute('height', (r.height + 2 * m * ppu) * k);
+        copy.removeAttribute('style');
+        const img = new Image();
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
+        await img.decode();
+        ctx.drawImage(img, (r.left - m * ppu - left) * k, (r.top - m * ppu - top) * k);
+      }
+      return out;
+    }
     const side = 96, columns = 12, rows = Math.ceil(recipes.length / columns);
     const sheet = document.createElement('canvas');
     sheet.width = columns * side;
@@ -36,7 +65,8 @@ try {
     ctx.imageSmoothingQuality = 'high';
     const host = document.querySelector('main');
     for (const [index, [key, recipe]] of recipes.entries()) {
-      const bot = mount(host, { ...dotAvatar(recipe), ...(key.startsWith('extra/') && avatarParts(recipe.shape,recipe)), size: 128, follow: false, seed: 1 });
+      const bot = mount(host, recipe.jacrispy ? { shape: recipe.jacrispy, size: 128, follow: false, seed: 1 }
+        : { ...dotAvatar(recipe), ...(key.startsWith('extra/') && avatarParts(recipe.shape,recipe)), size: 128, follow: false, seed: 1 });
       try {
         let canvas;
         for (let i = 0; i < 90; i++) {
@@ -45,6 +75,8 @@ try {
           if (canvas?.width && canvas.getClientRects().length) break;
         }
         if (!canvas?.getClientRects().length) throw new Error('missing portrait: ' + key);
+        // jacrispy's lenses, bar and antennas are drawn over his coat, in the svg: put the two together.
+        if (recipe.jacrispy) canvas = await withSvg(host, canvas);
         const { width, height } = canvas;
         const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
         let x0 = width, y0 = height, x1 = 0, y1 = 0;

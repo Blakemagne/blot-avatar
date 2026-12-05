@@ -4,6 +4,7 @@
 // Scholz and its contributors (MIT; see THIRD_PARTY_NOTICES.md).
 
 import {
+  BODIES, JACRISPY_COLOUR, jacrispyFace, jacrispyPaint,
   avatarParts, BOT_COLOURS, CALM_ULTRA, eyeInk, roleColour, skinMarkup, skinPaint, bodyOf, bounds, coatMesh, drawAvatar, rotation, silhouette, type AvatarParts, type Body, stillState, validateAvatar, type AvatarDefinition, type Material, type Shape,
 } from '@blot/avatar';
 
@@ -35,6 +36,11 @@ export function studioBodyFrame(wearer: Body): BodyFrame {
     }
   } else {
     [x0,y0,x1,y1] = bounds(silhouette(body, front, 64));
+    // A body that stands on a base (jacrispy's whole body) is framed base and all.
+    if (body.stand) {
+      const [a0, b0, a1, b1] = bounds(silhouette(body.stand, front, 64));
+      x0 = Math.min(x0, a0); y0 = Math.min(y0, b0); x1 = Math.max(x1, a1); y1 = Math.max(y1, b1);
+    }
   }
   const frame = { x: (x0+x1)/4, y: (y0+y1)/4, span: Math.max(x1-x0,y1-y0)/2 };
   bodyFrames.set(body,frame);
@@ -276,6 +282,34 @@ export function shareLink(base: string, pick: { id: string; kind: 'body' | 'gall
   if (doing !== 'idle') q.set('doing', doing);
   if (material !== 'flat') q.set('material', material);
   return `${base}?${q}`;
+}
+
+// ---- jacrispy
+
+/** His two picker entries: his head, and his whole body. A link names either by its id (`?avatar=jacrispy`). */
+export const JACRISPY_PICKS = [
+  { id: 'jacrispy', name: 'jacrispy' },
+  { id: 'jacrispy-full', name: 'jacrispy (full body)' },
+] as const;
+export const isJacrispyPick = (id: string): boolean => JACRISPY_PICKS.some((p) => p.id === id);
+/** The bodies his face can go on, in the panel's order: every one of BODIES, then Percy. */
+export const JACRISPY_FACE_ON: readonly string[] = [...Object.keys(BODIES), 'percy'];
+
+/**
+ * How the studio paints him in a picked shell colour: the shell, his lenses' glass and his parts (jacrispyPaint
+ * against the page). A shell his frames would be lost on is refused, and he keeps his own white; `refused` says so.
+ */
+export function jacrispyInk(colour: string, page = '#FFFFFF'): { color: string; eyeFill: string; paint: Record<string, string>; refused: boolean } {
+  const own = jacrispyPaint(colour, page);
+  const ink = own ?? jacrispyPaint(JACRISPY_COLOUR, page)!;
+  return { color: ink.colour, eyeFill: ink.eyeFill, paint: { ...ink.paint }, refused: !own };
+}
+
+/** What the stage wears for him: his head or his whole body, or his face on another body (`on`, one of JACRISPY_FACE_ON). */
+export function jacrispyWear(full: boolean, on: string | null): { shape: Shape; body: Body } {
+  if (on && JACRISPY_FACE_ON.includes(on)) return { shape: on as Shape, body: jacrispyFace(bodyOf(on as Shape)) };
+  const shape = (full ? 'jacrispy-full' : 'jacrispy') as Shape;
+  return { shape, body: bodyOf(shape) };
 }
 
 // ---- A still to download

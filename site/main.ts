@@ -10,7 +10,7 @@
 import {
   avatarParts, dotAvatar, dotStageLayout, DOT_SHAPES, DOT_COLOURS, DOT_EXTRA_COLOURS, DOT_CLIPS, DOT_MOTIONS, DOT_CHARACTERS, DOT_CATALOG, DOT_EYES, DOT_GLASSES, DOT_EXTRAS, type AvatarParts, type DotAppearance,
   ACTIVITIES, BODIES, BOT_COLOURS, CUES, FACE_NAMES, FORMS, GALLERY, PERSONALITY, POKES, bodyOf, coatMesh, coatable, colours, galleryColour,
-  materialFor, mount, onMotion, reducedMotion, svgBox,
+  materialFor, mount, onMotion, reducedMotion, svgBox, ANTENNA_POSES, JACRISPY_COLOUR, JACRISPY_MOOD_NAMES, deg, jacrispyMood,
   type AvatarDefinition, type Material, type MountOptions, type Mounted, type Personality, type Shape,
 } from '@blot/avatar';
 import { cue, eyes, head, toward, wave } from '@blot/avatar/moves';
@@ -18,6 +18,7 @@ import { colorPicker, contrast } from './picker';
 import PROMPT from './prompt.md';
 import portraitSheet from './portraits.json';
 import {
+  JACRISPY_FACE_ON, JACRISPY_PICKS, isJacrispyPick, jacrispyInk, jacrispyWear,
   AGENTS, designBrief, percyPaint, studioBodyFrame, freeId, isAgent, parseImport, percyPartPreview, eyePreview, readColour, readMaterial, readShare, repairBrief, reviveYours, shareLink, stillSvg, type Agent,
 } from './studio';
 
@@ -179,6 +180,8 @@ interface Entry {
 const BODY_ENTRIES: Entry[] = SHAPES.map((id, i) => ({ key: `body:${id}`, id, name: id, kind: 'body', shape: id, own: CYCLE[i % CYCLE.length] }));
 const PERCY_PRESET = 'blot/percy';
 const percyEntry: Entry = { key: 'body:percy', id: 'percy', name: 'percy', kind: 'body', shape: 'percy', own: '#DBD8EB', finish: 'glossy' };
+/** jacrispy: his head, and his whole body, each in the picker, glossy white plastic. */
+const JACRISPY_ENTRIES: Entry[] = JACRISPY_PICKS.map((p): Entry => ({ key: `body:${p.id}`, id: p.id, name: p.name, kind: 'body', shape: p.id as Shape, own: JACRISPY_COLOUR, finish: 'glossy' }));
 // Picker looks use the same palette and materials as the stage.
 const dotLooks: Record<string, readonly [string, Material]> = {
   'dot-blossie': ['#FA70AB', 'short-hair'],
@@ -223,7 +226,7 @@ addEventListener('storage', (e) => {
   if (pg.key.startsWith('yours:') && !yours.some((d) => `yours:${d.id}` === pg.key)) select('body:blob');
   else if (pg.key.startsWith('yours:')) select(pg.key);
 });
-const pickerShapes = [...BODY_ENTRIES, ...GALLERY_ENTRIES];
+const pickerShapes = [...BODY_ENTRIES, ...JACRISPY_ENTRIES, ...GALLERY_ENTRIES];
 const entries = (): Entry[] => [...pickerShapes, percyEntry, ...yours.map(yoursEntry)];
 const entry = (key: string): Entry => entries().find((e) => e.key === key) ?? BODY_ENTRIES[0];
 
@@ -237,6 +240,11 @@ const pg = {
   size: narrow.matches ? 150 : 180, follow: true, dir: 1, amount: 1, last: null as Move | null, mark: false, ultra: false, feel: { ...PERSONALITY } as Personality,
   material: readMaterial(stored.get(MATERIAL_KEY)) ?? 'flat' as Material,
 };
+/** Is jacrispy (head or whole) the one picked? And which body his face is on, if another (the jacrispy panel). */
+const isJac = (key = pg.key): boolean => { const e = entry(key); return e.kind === 'body' && isJacrispyPick(e.id); };
+let jacOn: string | null = null;
+/** The last of his moods or antenna poses played from his panel, for the code beside the stage. */
+let jacLast: { mood?: string; pose?: string } | null = null;
 const initialQuery = location.search || stored.get('blot-avatar:saved-look') || '';
 const appearanceQuery = new URLSearchParams(initialQuery);
 pg.eyes = readColour(appearanceQuery.get('eyeFill')) ?? null;
@@ -273,6 +281,7 @@ function currentRecipe() {
     ...(tintExtra ? { tintExtra: true, extraColour: wardrobe.extraColour } : {}) };
 }
 function outfit() {
+  if (isJac()) return jacrispyWear(entry(pg.key).id === 'jacrispy-full', jacOn);
   const shape = entry(pg.key).shape;
   const recipe = currentRecipe();
   if (recipe && recipe.shape === shape) return dotAvatar(recipe);
@@ -281,6 +290,7 @@ function outfit() {
   return { shape, body: bodyOf(shape) };
 }
 function studioEyeFill(): string | undefined {
+  if (isJac()) return pg.eyes ?? jacrispyInk(pg.color).eyeFill;
   const style = outfit().body?.dotStyle;
   if (style && !style.originalEyes) return '#202024';
   if (pg.key === percyEntry.key && !pg.eyes && pg.color !== percyEntry.own) {
@@ -288,8 +298,14 @@ function studioEyeFill(): string | undefined {
   }
   return pg.eyes ?? undefined;
 }
+/** The page he stands on, for his antennas: black on a light one, steel on a dark one. */
+const stagePage = (): string => backdrop.value || '#FFFFFF';
 function studioInk() {
   const eyes = studioEyeFill();
+  if (isJac()) {
+    const ink = jacrispyInk(pg.color, stagePage());
+    return { color: ink.color, fill: undefined, eyeFill: eyes, paint: ink.paint };
+  }
   return pg.key === percyEntry.key
     ? { color: pg.color, fill: undefined, eyeFill: eyes, paint: percyPaint(pg.color) }
     : { ...inked(pg.color, eyes), paint: undefined };
@@ -313,7 +329,7 @@ let chosenTexture = !!shared.material || !!readMaterial(stored.get(MATERIAL_KEY)
     if (GALLERY_ENTRIES.some((e) => e.id === shared.gallery)) pg.key = `gallery:${shared.gallery}`;
   } else if (shared.avatar) {
     // A body first, then one of yours, then (for a link written by hand) the gallery.
-    const found = [...BODY_ENTRIES, percyEntry, ...yours.map(yoursEntry), ...GALLERY_ENTRIES].find((e) => e.id === shared.avatar);
+    const found = [...BODY_ENTRIES, percyEntry, ...JACRISPY_ENTRIES, ...yours.map(yoursEntry), ...GALLERY_ENTRIES].find((e) => e.id === shared.avatar);
     if (found) pg.key = found.key;
   } else if (preset) pg.key = 'body:' + presetShape(preset);
   if (!preset && pg.key === percyEntry.key && (!shared.colour || shared.colour === percyEntry.own)
@@ -512,6 +528,52 @@ $('.stage-col').addEventListener('keydown', (e) => {
 chips($('[data-choice="form"]'), [null, ...FORMS], () => pg.form, (v) => { pg.form = v; climb(v === 'progress'); changed(); });
 chips($('[data-choice="face"]'), FACE_NAMES, () => pg.face, (v) => { pg.face = v ?? 'neutral'; changed(); });
 
+// ---- jacrispy's panel: his head or his whole body, his moods, his antennas held in a pose, and his face on
+// another body. Each button puts him on the stage first, if he is not there.
+const jacPicks = [...document.querySelectorAll<HTMLButtonElement>('[data-jac-pick]')];
+const jacSync: (() => void)[] = [];
+function jacSynced(): void {
+  const on = isJac() ? entry(pg.key).id : null;
+  for (const b of jacPicks) b.setAttribute('aria-pressed', String(b.dataset.jacPick === on && !jacOn));
+  for (const s of jacSync) s();
+}
+/** Him on the stage (his head, unless `full`), then `then`. */
+function jacrispyOnStage(full?: boolean): void {
+  const want = full === undefined ? (isJac() ? pg.key : 'body:jacrispy') : full ? 'body:jacrispy-full' : 'body:jacrispy';
+  if (pg.key !== want) { preset = ''; select(want); }
+}
+for (const b of jacPicks) b.addEventListener('click', () => {
+  jacOn = null;
+  jacrispyOnStage(b.dataset.jacPick === 'jacrispy-full');
+  changed();
+  jacSynced();
+});
+jacSync.push(chips($('[data-jacrispy-moods]'), JACRISPY_MOOD_NAMES, () => (isJac() && jacLast?.mood) || null, (v) => {
+  jacrispyOnStage();
+  jacrispyMood(bot.live.rig, v as (typeof JACRISPY_MOOD_NAMES)[number]);
+  jacLast = { mood: v! };
+  writeCode();
+  said(`${v}`);
+}));
+jacSync.push(chips($('[data-jacrispy-poses]'), Object.keys(ANTENNA_POSES), () => (isJac() && jacLast?.pose) || null, (v) => {
+  jacrispyOnStage();
+  const [l, r] = ANTENNA_POSES[v!];
+  bot.live.rig.setAntennas(deg(l), deg(r), 400);
+  jacLast = { pose: v! };
+  writeCode();
+}));
+jacSync.push(chips($('[data-jacrispy-on]'), [null, ...JACRISPY_FACE_ON], () => (isJac() ? jacOn : null), (v) => {
+  if (!isJac() || entry(pg.key).id !== 'jacrispy') { preset = ''; select('body:jacrispy'); }
+  jacOn = v;
+  jacLast = null;
+  changed();
+  jacSynced();
+}, (v) => v ?? 'his own head'));
+// His antennas stand against the page: a new backdrop, or the dark theme, repaints them.
+backdrop.addEventListener('input', () => { if (isJac()) changed(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (isJac()) changed(); });
+jacSynced();
+
 // ---- Tabs and menus.
 
 /**
@@ -551,7 +613,9 @@ const showSource = tabs('preset-source');
 showMode(preset && appearanceQuery.get('mode') !== 'custom' ? 'mode-preset' : 'mode-custom');
 showSource(preset && preset !== PERCY_PRESET && !preset.startsWith('catalog/') ? 'source-starters' : 'source-catalog');
 tabs('appearance', (id) => { if (id === 'choose-Shape') marked(); });
-tabs('play');
+const showPlay = tabs('play');
+// A link to jacrispy (?avatar=jacrispy) opens his panel under play.
+if (isJac()) showPlay('seg-jacrispy');
 const showStep = tabs('new');
 tabs('lanes');
 tabs('use');
@@ -705,7 +769,12 @@ function paint(freshStage = false): void {
 }
 const bodyPicker = colorPicker($('[data-picker="body"]'), {
   label: 'body colour', value: pg.color, presets: COLOURS,
-  onInput: (v) => { pg.color = v ?? recipes[preset]?.colour ?? entry(pg.key).own; coloured(); paint(); },
+  onInput: (v) => {
+    pg.color = v ?? recipes[preset]?.colour ?? entry(pg.key).own;
+    coloured();
+    paint();
+    if (isJac() && jacrispyInk(pg.color).refused) said('his black frames would be lost on that shell: he keeps his own white.');
+  },
 });
 const eyePicker = colorPicker($('[data-picker="eyes"]'), {
   label: 'eye colour', value: pg.eyes, presets: EYES, auto: 'auto', start: '#FFFFFF',
@@ -779,6 +848,7 @@ function select(key: string, freshWearer = false): void {
     paintThumb(previous, outgoing.own, outgoing.finish ?? 'glossy');
   }
   pg.key = key;
+  if (!isJac(key)) { jacOn = null; jacLast = null; }
   pg.material = materialFor(bodyOf(entry(key).shape), pg.material);
   if (presetShape(preset) !== entry(key).shape) preset = '';
   syncWardrobe();
@@ -789,6 +859,7 @@ function select(key: string, freshWearer = false): void {
   coloured();
   actions();
   paint(freshStage);
+  jacSynced();
   // Another tab can change yours while Moves is open: its avatar is the studio's, so it changes too.
   if (view === 'moves') moversTurn();
 }
@@ -812,13 +883,25 @@ function portraitCell(key: string, name: string): HTMLLIElement {
   if (key === PERCY_PRESET) {
     slot.style.background = "url('percy.png') center / contain no-repeat";
   } else thumbnail(slot, key);
+  if (isJacrispyPick(key)) button.setAttribute('aria-label', 'jacrispy, a robot');
   button.addEventListener('click', () => applyPreset(key));
   return make('li', {}, button);
 }
-$('[data-starters]').append(portraitCell(PERCY_PRESET,'percy'), ...Object.keys(DOT_CHARACTERS).map(name => portraitCell(name, name)));
-$('[data-catalog]').append(portraitCell(PERCY_PRESET,'percy'), ...DOT_CATALOG.map(item => portraitCell('catalog/' + item.id, item.id === 'percy' ? 'percy (dot)' : item.name)));
+$('[data-starters]').append(portraitCell(PERCY_PRESET,'percy'), portraitCell('jacrispy','jacrispy'), ...Object.keys(DOT_CHARACTERS).map(name => portraitCell(name, name)));
+$('[data-catalog]').append(portraitCell(PERCY_PRESET,'percy'), portraitCell('jacrispy','jacrispy'), ...DOT_CATALOG.map(item => portraitCell('catalog/' + item.id, item.id === 'percy' ? 'percy (dot)' : item.name)));
 
 function applyPreset(key: string): void {
+  if (isJacrispyPick(key)) {
+    // He is no preset: his own head, in his own white, with nothing on it.
+    preset = '';
+    for (const part of Object.keys(wardrobe) as (keyof AvatarParts)[]) delete wardrobe[part];
+    pg.eyes = null;
+    eyePicker.set(null);
+    chosenTexture = true;
+    pg.material = 'glossy';
+    select('body:' + key, true);
+    return;
+  }
   preset = key;
   tintExtra = false;
   catalogGloss = false;
@@ -933,6 +1016,8 @@ function syncWardrobe() {
     else button.hidden = signature || key === 'eyes' && (fixedEye || native && value === 'Original');
     button.disabled = !signature && incompatible;
     button.setAttribute('aria-pressed', String(value === selected[key]));
+    // He wears no hat, glasses or eyes: his lenses are his eyes, and nothing fits between his antennas.
+    if (isJac()) button.hidden = true;
   }
   const positions = $('[data-extra-mounts]');
   const mounts = body?.wardrobe?.mounts?.filter(m => style && m.extras.includes(style.extra)) ?? [];
@@ -990,7 +1075,10 @@ async function copy(text: string, failed: string): Promise<void> {
   if (await copyText(text)) said('copied');
   else said(failed, true);
 }
-doButton('svg').addEventListener('click', () => { const e = entry(pg.key); download(`${e.id}.svg`, 'image/svg+xml', stillSvg(e.shape, pg.color, 512, outfit().body, studioEyeFill(), pg.ultra)); });
+doButton('svg').addEventListener('click', () => {
+  const e = entry(pg.key), ink = studioInk(), worn = outfit(), body = isJac() ? { ...worn.body!, paint: { ...worn.body!.paint, ...ink.paint } } : worn.body;
+  download(`${e.id}.svg`, 'image/svg+xml', stillSvg(worn.shape, ink.color ?? pg.color, 512, body, studioEyeFill(), pg.ultra));
+});
 doButton('png').addEventListener('click', async () => {
   const e = entry(pg.key), png = await stagePng();
   if (png) download(`${e.id}.png`, 'image/png', png);
@@ -1283,11 +1371,16 @@ function writeCode(): void {
   const shapeOption = e.kind === 'body' ? `shape: '${e.id}'` : e.kind === 'gallery' ? `shape: galleryAvatar('${e.id}').definition` : 'shape';
   const styled = outfit().body?.dotStyle;
   const recipe = currentRecipe();
-  const initial = recipe ? `...dotAvatar(${JSON.stringify(recipe)})` : styled ? `...avatarParts(${shapeOption.replace(/^shape: /,'')}, ${JSON.stringify(wardrobe)})` : shapeOption;
+  const jac = isJac(), jacInk = jac ? jacrispyInk(pg.color, stagePage()) : null;
+  const initial = jac && jacOn ? `shape: '${jacOn}', body: jacrispyFace(bodyOf('${jacOn}'))`
+    : recipe ? `...dotAvatar(${JSON.stringify(recipe)})` : styled ? `...avatarParts(${shapeOption.replace(/^shape: /,'')}, ${JSON.stringify(wardrobe)})` : shapeOption;
   const o: string[] = [initial, `size: ${Number((stageSize).toFixed(3))}`];
   const paint = pg.key === percyEntry.key && percyPaint(pg.color);
   if (paint) o.push(`paint: ${JSON.stringify(paint)}`);
-  if (pg.color !== (recipe?.colour ?? DEFAULT_COLOUR)) o.push(`color: '${pg.color}'`);
+  // (His own white, glass and parts come with his shape; another shell brings its paint, as jacrispyPaint gives it.)
+  const ownJac = jac && !jacOn && jacInk!.color === JACRISPY_COLOUR && stagePage().toUpperCase() === '#FFFFFF';
+  if (jac && !ownJac) o.push(`...jacrispyPaint('${jacInk!.color}'${stagePage().toUpperCase() === '#FFFFFF' ? '' : `, '${stagePage()}'`})`);
+  else if (!jac && pg.color !== (recipe?.colour ?? DEFAULT_COLOUR)) o.push(`color: '${pg.color}'`);
   const eyeFill = studioEyeFill();
   if (eyeFill && (pg.eyes === eyeFill || pg.key === percyEntry.key)) o.push(`eyeFill: '${eyeFill}'`);
   if (pg.face !== 'neutral') o.push(`face: '${pg.face}'`);
@@ -1308,6 +1401,8 @@ function writeCode(): void {
   const lines: string[] = [];
   for (let i = 0; i < o.length; i += 3) lines.push(`  ${o.slice(i, i + 3).join(', ')},`);
   let text = `import { ${dotClip && !recipe ? 'DOT_CLIPS, ' : ''}${recipe ? 'dotAvatar, ' : styled ? 'avatarParts, ' : ''}${e.kind === 'gallery' ? 'galleryAvatar, mount' : 'mount'} } from '@blot/avatar';\n`;
+  const jacNames = [jac && jacOn && 'bodyOf', jac && jacOn && 'jacrispyFace', jac && jacLast?.mood && 'jacrispyMood', jac && !ownJac && 'jacrispyPaint'].filter(Boolean);
+  if (jacNames.length) text += `import { ${jacNames.join(', ')} } from '@blot/avatar/jacrispy';\n`;
   if (pg.last?.here) text += `import { cue, eyes, head, toward, wave } from '@blot/avatar/moves';\n\n${waggleSource}\n`;
   // One of yours is its definition, written out.
   if (e.kind === 'yours' && e.definition) text += `\n// ${e.name}: an outline and its eyes.\nconst shape = ${JSON.stringify(e.definition)};\n`;
@@ -1320,6 +1415,11 @@ function writeCode(): void {
     text += m.lane === 'poke'
       ? `\nbot.poke('${m.name}');\n`
       : `\nbot.play('${m.name}'${cue.length ? `, { ${cue.join(', ')} }` : ''});\n`;
+  }
+  if (jac && jacLast?.mood) text += `\njacrispyMood(bot.live.rig, '${jacLast.mood}');\n`;
+  else if (jac && jacLast?.pose) {
+    const [l, r] = ANTENNA_POSES[jacLast.pose];
+    text += `\n// his antennas, ${jacLast.pose}: degrees outward, the viewer's left and right\nbot.live.rig.setAntennas(${l} * Math.PI / 180, ${r} * Math.PI / 180, 400);\n`;
   }
   $('[data-code]').textContent = text;
 }

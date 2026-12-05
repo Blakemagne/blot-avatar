@@ -2,6 +2,7 @@
 // disk (one classic script, every path relative, so it works under /blot-avatar/ as well as at a root).
 //   npm run site            build once
 //   npm run site:dev        build, rebuild on change, and serve on http://localhost:5300
+//   npm run site:dev -- --port 5330   (or PORT=5330) to serve on another port
 
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -15,7 +16,8 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const site = path.join(root, 'site');
 const out = path.join(root, '_site');
 const serve = process.argv.includes('--serve');
-const PORT = 5300;
+const asked = process.argv.includes('--port') ? process.argv[process.argv.indexOf('--port') + 1] : process.env.PORT;
+const PORT = asked && /^\d+$/.test(asked) ? Number(asked) : 5300;
 
 /** How much room the favicon leaves round the body, as a share of its width. */
 const ICON_MARGIN = 0.02;
@@ -60,6 +62,7 @@ async function statics() {
   for (const [part, values] of Object.entries({ glasses: DOT_GLASSES, extra: DOT_EXTRAS })) {
     keys.push(...values.filter(value => value !== 'None' && value !== 'Fedora').map(value => part + '/' + value));
   }
+  keys.push('jacrispy');
   if (JSON.stringify(keys) !== JSON.stringify(thumbnails.keys)) {
     throw new Error('portrait catalog changed; regenerate the thumbnails with node scripts/portrait-sheet.mjs');
   }

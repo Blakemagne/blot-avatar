@@ -179,3 +179,69 @@ test('percy keeps his preset colours and his facial details remain legible on cu
   const svg = S.stillSvg('percy','#000000');
   for (const key of ['ink','stubble','chin shade','crown hair']) assert.ok(svg.includes(dark[key]));
 });
+
+test('jacrispy: a link names his head or his whole body, and comes back the same, colour, finish and all', async () => {
+  const { JACRISPY_COLOUR } = await import('../src/index.ts');
+  const base = 'https://example.test/blot-avatar/';
+  assert.deepEqual(S.JACRISPY_PICKS.map((p) => [p.id, p.name]), [['jacrispy', 'jacrispy'], ['jacrispy-full', 'jacrispy (full body)']]);
+  for (const { id } of S.JACRISPY_PICKS) {
+    assert.ok(S.isJacrispyPick(id));
+    const own = S.shareLink(base, { id, kind: 'body' }, JACRISPY_COLOUR, JACRISPY_COLOUR, 'idle', 'glossy');
+    assert.equal(own, `${base}?avatar=${id}&material=glossy`);
+    assert.deepEqual(S.readShare(new URL(own).search, ACTIVITIES), { avatar: id, material: 'glossy' });
+    const blue = S.shareLink(base, { id, kind: 'body' }, '#1E86FC', JACRISPY_COLOUR, 'thinking', 'glossy');
+    assert.equal(blue, `${base}?avatar=${id}&color=blue&doing=thinking&material=glossy`);
+    assert.deepEqual(S.readShare(new URL(blue).search, ACTIVITIES), { avatar: id, colour: '#1E86FC', doing: 'thinking', material: 'glossy' });
+  }
+  // The deep link as written by hand.
+  assert.deepEqual(S.readShare('?avatar=jacrispy', ACTIVITIES), { avatar: 'jacrispy' });
+  assert.ok(!S.isJacrispyPick('percy') && !S.isJacrispyPick('blob'));
+});
+
+test('jacrispy in the studio: his ink in a new shell, a shell his frames are lost on refused, his antennas against the page', async () => {
+  const { JACRISPY_COLOUR, JACRISPY_EYE, JACRISPY_PAINT, JACRISPY_STEEL } = await import('../src/index.ts');
+  const own = S.jacrispyInk(JACRISPY_COLOUR);
+  assert.deepEqual([own.color, own.eyeFill, own.refused], [JACRISPY_COLOUR, JACRISPY_EYE, false]);
+  assert.equal(own.paint.rim, JACRISPY_PAINT.rim);
+  const blue = S.jacrispyInk('#1E86FC');
+  assert.equal(blue.color, '#1E86FC');
+  assert.equal(blue.refused, false);
+  const black = S.jacrispyInk('#000000');
+  assert.deepEqual([black.color, black.refused], [JACRISPY_COLOUR, true], 'he keeps his own white');
+  assert.equal(S.jacrispyInk(JACRISPY_COLOUR, '#141414').paint.antenna, JACRISPY_STEEL);
+  assert.notEqual(own.paint.antenna, JACRISPY_STEEL);
+});
+
+test('jacrispy in the studio: his head, his whole body, or his face on each body of the panel, percy too', async () => {
+  const { BODIES, JACRISPY, JACRISPY_FULL, drawAvatar, stillState } = await import('../src/index.ts');
+  assert.equal(S.jacrispyWear(false, null).body, JACRISPY);
+  assert.equal(S.jacrispyWear(true, null).body, JACRISPY_FULL);
+  assert.equal(S.jacrispyWear(false, 'nonsense').body, JACRISPY, 'a body that is not in the panel is his own head');
+  assert.deepEqual(S.JACRISPY_FACE_ON, [...Object.keys(BODIES), 'percy']);
+  for (const on of S.JACRISPY_FACE_ON) {
+    const { shape, body } = S.jacrispyWear(false, on);
+    assert.equal(shape, on);
+    const ids = drawAvatar(body, '#FD690F', stillState(on, 96), 96).layers.map((l) => l.id);
+    for (const id of ['antenna-left', 'antenna-right', 'bridge', 'camera']) assert.ok(ids.includes(id), `${on}: ${id}`);
+  }
+  // The still to download draws him: shell, lenses and parts.
+  const svg = S.stillSvg('jacrispy', '#F4F2EC', 128);
+  assert.ok(svg.includes('fill="#F4F2EC"') && (svg.match(/<path /g) ?? []).length >= 8, svg.slice(0, 200));
+});
+
+test('the page has his picker entries and his panel: moods, antenna poses, head or full body, and his face on', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8'), main = readFileSync(new URL('./main.ts', import.meta.url), 'utf8');
+  for (const hook of ['id="seg-jacrispy"', 'id="play-jacrispy"', 'data-jac-pick="jacrispy"', 'data-jac-pick="jacrispy-full"', 'data-jacrispy-moods', 'data-jacrispy-poses', 'data-jacrispy-on'])
+    assert.ok(html.includes(hook), hook);
+  assert.match(main, /pickerShapes = \[\.\.\.BODY_ENTRIES, \.\.\.JACRISPY_ENTRIES/);
+  assert.match(main, /found = \[\.\.\.BODY_ENTRIES, percyEntry, \.\.\.JACRISPY_ENTRIES/, 'a link to him finds him');
+  assert.ok(JSON.parse(readFileSync(new URL('./portraits.json', import.meta.url), 'utf8')).keys.includes('jacrispy'), 'his portrait');
+});
+
+test('his whole body is framed on the stage base and all, not by his head on top of it alone', async () => {
+  const { JACRISPY_FULL } = await import('../src/index.ts');
+  const whole = S.studioBodyFrame(JACRISPY_FULL), top = S.studioBodyFrame({ ...JACRISPY_FULL, stand: undefined });
+  assert.ok(whole.span > 1.5 * top.span, `${whole.span} against ${top.span}`);
+  assert.notEqual(whole.y, top.y);
+});

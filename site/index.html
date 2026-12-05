@@ -179,6 +179,7 @@
               <button type="button" role="tab" id="seg-face" aria-controls="play-face">face</button>
               <button type="button" role="tab" id="seg-moves" aria-controls="play-moves">moves</button>
               <button type="button" role="tab" id="seg-activity" aria-controls="play-activity">activity</button>
+              <button type="button" role="tab" id="seg-jacrispy" aria-controls="play-jacrispy">jacrispy</button>
             </div>
             <div role="tabpanel" id="play-face" aria-labelledby="seg-face">
               <div class="chips" data-choice="face"></div>
@@ -197,6 +198,28 @@
               <div class="sub">
                 <span class="sub-label" id="visit-label">visit a shape</span>
                 <div class="chips" data-visit role="group" aria-labelledby="visit-label"></div>
+              </div>
+            </div>
+            <div role="tabpanel" id="play-jacrispy" aria-labelledby="seg-jacrispy" data-jacrispy>
+              <p class="sub-label">jacrispy, a robot. his lenses are cameras: his mood is in his antennas and his head. each button here puts him on the stage.</p>
+              <div class="sub">
+                <span class="sub-label" id="jac-shape-label">him</span>
+                <div class="seg" role="group" aria-labelledby="jac-shape-label" data-jacrispy-shape>
+                  <button type="button" data-jac-pick="jacrispy" aria-pressed="false">head</button>
+                  <button type="button" data-jac-pick="jacrispy-full" aria-pressed="false">full body</button>
+                </div>
+              </div>
+              <div class="sub">
+                <span class="sub-label" id="jac-mood-label">moods</span>
+                <div class="chips" role="group" aria-labelledby="jac-mood-label" data-jacrispy-moods></div>
+              </div>
+              <div class="sub">
+                <span class="sub-label" id="jac-pose-label">antennas</span>
+                <div class="chips" role="group" aria-labelledby="jac-pose-label" data-jacrispy-poses></div>
+              </div>
+              <div class="sub">
+                <span class="sub-label" id="jac-on-label">his face on</span>
+                <div class="chips" role="group" aria-labelledby="jac-on-label" data-jacrispy-on></div>
               </div>
             </div>
             <div role="tabpanel" id="play-activity" aria-labelledby="seg-activity">
